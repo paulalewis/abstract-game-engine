@@ -52,6 +52,14 @@ As in Draughts, each jump is its own action, and the state holds the jumping pie
 
 The Hexdame rules name only threefold repetition as a draw. With flying kings, play could go on without end, so the engine also draws after 25 king moves each without a capture, the rule from international draughts. The endgame limits of international draughts are not copied: they are tuned to the square board, and three kings are said to beat one king in Hexdame. If this cuts off real wins, raise the limit rather than drop it.
 
+## Breakthrough actions carry a capture flag
+
+The ticket asks for `b2-b3` and `b2xc3`, and an action alone cannot tell a capture from a move without the board. So `BreakthroughAction` has a `capture` field, and a diagonal move and a diagonal capture to the same square are different actions; only the one that matches the target square is legal. Do not drop the flag to make actions smaller, or `toString` loses the capture and callers must look at the board to print a move.
+
+## Breakthrough is 8×8 only
+
+The rules allow other sizes, filling two rows at each end. The code reads the size from `BreakthroughState.SIZE` throughout, so a square board of another size would work by changing that constant, but it is not an option: there is no constructor parameter and other sizes are untested. Add one when a size is asked for, and test the 22-move start and the no-draw bound for it.
+
 ## Core does not depend on domains
 
 `AdversarialRewards` and turn helpers live in `domains`, not core, so the core interfaces do not assume two-player zero-sum games.
