@@ -5,6 +5,7 @@ domains and custom agents to play in those domains.
 It is designed for deterministic domains with perfect information.
 
 Domains:
+- [Breakthrough](https://en.wikipedia.org/wiki/Breakthrough_(board_game))
 - [Chess](https://en.wikipedia.org/wiki/Chess)
 - [Grand Chess](https://en.wikipedia.org/wiki/Grand_Chess)
 - [Connect 4](https://en.wikipedia.org/wiki/Connect4)

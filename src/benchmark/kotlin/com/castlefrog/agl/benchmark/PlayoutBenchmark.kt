@@ -6,6 +6,7 @@ import com.castlefrog.agl.State
 import com.castlefrog.agl.agents.PlayoutPolicy
 import com.castlefrog.agl.agents.StateEvaluator
 import com.castlefrog.agl.agents.UniformRandomPlayoutPolicy
+import com.castlefrog.agl.domains.breakthrough.BreakthroughSimulator
 import com.castlefrog.agl.domains.chess.ChessSimulator
 import com.castlefrog.agl.domains.draughts.DraughtsSimulator
 import com.castlefrog.agl.domains.go.GoAction
@@ -102,7 +103,8 @@ fun cases(): List<BenchmarkCase<*, *>> = listOf(
     BenchmarkCase("chess", ChessSimulator(), games = 1000),
     BenchmarkCase("grandchess", GrandChessSimulator(), games = 200),
     BenchmarkCase("draughts", DraughtsSimulator(), games = 2000),
-    BenchmarkCase("hexdame", HexdameSimulator(), games = 2000)
+    BenchmarkCase("hexdame", HexdameSimulator(), games = 2000),
+    BenchmarkCase("breakthrough", BreakthroughSimulator(), games = 20000)
 )
 
 /** Picks an action from the mover's legal set. The default is uniform. */
