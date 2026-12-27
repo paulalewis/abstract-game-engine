@@ -14,6 +14,7 @@ import com.castlefrog.agl.domains.go.GoPlayoutPolicy
 import com.castlefrog.agl.domains.go.GoRules
 import com.castlefrog.agl.domains.go.GoSimulator
 import com.castlefrog.agl.domains.go.GoState
+import com.castlefrog.agl.domains.grandchess.GrandChessSimulator
 import com.castlefrog.agl.domains.havannah.HavannahSimulator
 import com.castlefrog.agl.domains.hex.HexPlayoutPolicy
 import com.castlefrog.agl.domains.hex.HexSimulator
@@ -98,6 +99,7 @@ fun cases(): List<BenchmarkCase<*, *>> = listOf(
         playoutPolicy = GoPlayoutPolicy(), evaluator = GoAreaEvaluator
     ),
     BenchmarkCase("chess", ChessSimulator(), games = 1000),
+    BenchmarkCase("grandchess", GrandChessSimulator(), games = 200),
     BenchmarkCase("draughts", DraughtsSimulator(), games = 2000)
 )
 

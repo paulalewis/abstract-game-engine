@@ -6,6 +6,7 @@ It is designed for deterministic domains with perfect information.
 
 Domains:
 - [Chess](https://en.wikipedia.org/wiki/Chess)
+- [Grand Chess](https://en.wikipedia.org/wiki/Grand_Chess)
 - [Connect 4](https://en.wikipedia.org/wiki/Connect4)
 - [International Draughts](https://en.wikipedia.org/wiki/International_draughts)
 - [Go](https://en.wikipedia.org/wiki/Go_(board_game))
