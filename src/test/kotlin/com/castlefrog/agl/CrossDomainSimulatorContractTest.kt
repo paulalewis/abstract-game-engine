@@ -6,6 +6,8 @@ import com.castlefrog.agl.domains.connect4.Connect4Simulator
 import com.castlefrog.agl.domains.connect4.Connect4State
 import com.castlefrog.agl.domains.draughts.DraughtsSimulator
 import com.castlefrog.agl.domains.draughts.DraughtsState
+import com.castlefrog.agl.domains.grandchess.GrandChessSimulator
+import com.castlefrog.agl.domains.grandchess.GrandChessState
 import com.castlefrog.agl.domains.go.GoRules
 import com.castlefrog.agl.domains.go.GoSimulator
 import com.castlefrog.agl.domains.go.GoState
@@ -74,6 +76,17 @@ class CrossDomainSimulatorContractTest(
                         simulator = ChessSimulator(),
                         mutateNested = { state: ChessState ->
                             state.set(0, 1, ChessState.EMPTY)
+                        }
+                    )
+                }
+            ),
+            arrayOf(
+                "Grand Chess",
+                {
+                    SimulatorContract.assertDomainContracts(
+                        simulator = GrandChessSimulator(),
+                        mutateNested = { state: GrandChessState ->
+                            state.set(0, 2, GrandChessState.EMPTY)
                         }
                     )
                 }

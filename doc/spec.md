@@ -23,6 +23,8 @@ The engine is a Kotlin library. It defines game domains (simulators) and agents 
 - `LegalActions` helpers (`playerHasLegalActions`, `getPlayerActions`) in `util`.
 - `GoSimulator.score(state)` — the Go area score as a `GoScore`: stones and territory for each side, and komi. Territory is empty points whose region reaches only that color; a region reaching both counts for neither. It works for any state, finished or not. `calculateRewards` decides the winner from these totals, so the two always agree, ties included.
 - `ChessSimulator.isInCheck(state)` — whether the side to move is in check, meaning its king is attacked. A pinned piece still gives check. True at checkmate, false at stalemate.
+- `GrandChessSimulator.isInCheck(state)` — the same question for Grand Chess. A pawn on its 9th rank that cannot move for want of a captured piece still gives check.
+- `GrandChessSimulator.promotionChoices(state, player)` — the piece types that player's pawns may promote to now: the types with fewer of its pieces on the board than it starts with, strongest first.
 - `AdversarialRewards` — two-player rewards: `[1, -1]` first player wins, `[-1, 1]` second player wins, `[0, 0]` otherwise.
 
 A state is terminal when no player has a legal action.
@@ -36,11 +38,12 @@ All domains are two-player and zero-sum. Player 0 moves first.
 | Chess | Standard chess: castling, en passant, promotion, check, checkmate, stalemate. Stalemate, the fifty-move rule, and threefold repetition are automatic draws; mate is checked first. Repetition compares pieces, side to move, castling rights, and en passant only when a legal en passant capture exists. | none |
 | Connect 4 | 7 wide, 6 high. Four in a row in any direction wins. | none |
 | Draughts | International draughts on 10×10. Captures are mandatory and the longest sequence must be taken; kings fly. A multi-jump is several actions by the same player but one move. A player with no moves loses. Automatic draws (FMJD article 6): threefold repetition with the same player to move, 25 king moves each without a capture, and the endgame limits against a lone king (16 moves each when the other side has three pieces including a king, 5 moves each when it has one or two pieces including a king, counted from when that material is reached). The no-move loss is checked first. | none |
+| Grand Chess | Freeling's 10×10 chess. Each side adds a marshal (rook + knight) and a cardinal (bishop + knight); rooks start alone in the back corners, the other pieces on the second rank (N B Q K M C B N on files b–i), pawns on the third. Pawns step one or two from the third rank and capture en passant. No castling. A pawn may promote on its 8th or 9th rank and must on its 10th, only to a captured piece of its own side, so with none captured it cannot reach the 10th rank; it still gives check from the 9th. A move that reaches the 8th or 9th rank and stays a pawn has `promotion = 0`. Draws as in Chess: stalemate, the fifty-move rule and threefold repetition are automatic, mate is checked first, and repetition compares pieces, side to move, and en passant only when a legal en passant capture exists. | none |
 | Go | Positional superko, two passes end the game, area scoring (stones plus territory, komi to white). Two rule sets differ only in self-capture: Tromp–Taylor allows it if the position is new, and the mover's group is removed; Chinese forbids it, so a play must leave its own group a liberty after opponent captures. Player 0 is black. | board size, komi, rules (default 19, 7 and Tromp–Taylor) |
 | Havannah | Hexagonal board. Win by a ring (a loop of stones around one or more cells, whatever they hold, including the player's own stones), a bridge (two corners), or a fork (three sides). Only the player who just moved is checked for a ring. | base 2 to 64, pie rule (default 10 and on) |
 | Hex | Rhombus board. Player 0 connects one pair of sides, player 1 the other. | board size 3 to 128, pie rule (default 11 and on) |
 
-Not implemented: chess draws by insufficient material.
+Not implemented: draws by insufficient material, in Chess and Grand Chess.
 
 Domain rules and options may be revised.
 

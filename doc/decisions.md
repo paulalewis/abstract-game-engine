@@ -32,6 +32,18 @@ Earlier simulators cached legal actions, column heights, or the previous action 
 
 Apps rebuild a position by replaying its history through `stateTransition`. Validating by generating every legal action made replay cost grow with the number of legal moves: in Go, a trial board and a superko scan per empty point, 98% of a 300-move 19×19 replay. Validating one action with `isLegalAction` is a single trial board. Do not go back to `calculateLegalActions` inside `stateTransition` for a domain that overrides `isLegalAction`. An override must agree with `calculateLegalActions`; `SimulatorContract` checks this for every domain. Draughts keeps the default because the majority-capture rule needs every capture found anyway.
 
+## Each domain keeps its own code
+
+Domains do not share rule code with each other, even when the games are close. Grand Chess has its own move generation, attack test and repetition key instead of sharing them with Chess: the boards differ in size, Grand Chess has two more pieces, no castling, and different pawn and promotion rules, and a shared generator would make a change for one game risk the other. Shared code is limited to the small helpers in `domains/Util.kt`. Extract more only when asked.
+
+## Grand Chess draws follow Chess
+
+The Grand Chess rules name only stalemate as a draw. The engine also applies the fifty-move rule and threefold repetition, automatically as in Chess (see "Draws are automatic"), so random playouts end and the two chess domains agree. Repetition compares the same things as in Chess, less castling rights, which Grand Chess does not have.
+
+## Grand Chess promotion choices come from the board
+
+A pawn may promote only to a captured piece of its own side. Since no promotion can add a piece beyond the starting set, the captured pieces are the starting set minus the pieces on the board, so the state stores nothing for them and two states with the same board always agree. Do not add a captured-pieces field to the state; it could disagree with the board.
+
 ## Core does not depend on domains
 
 `AdversarialRewards` and turn helpers live in `domains`, not core, so the core interfaces do not assume two-player zero-sum games.
@@ -54,7 +66,7 @@ A ring may enclose empty cells, the opponent's stones, or the player's own stone
 
 ## Draws are automatic
 
-Chess's fifty-move rule and threefold repetition, and the draughts draw rules, end the game as soon as the condition holds, with neutral rewards and no legal actions. Over the board a player must claim these draws; here no player can claim, and agents doing random playouts would otherwise never finish drawn endgames such as king against king. A player with no legal move still loses on the same turn, and a chess mate still wins even if it also completes a repetition.
+The fifty-move rule and threefold repetition in Chess and Grand Chess, and the draughts draw rules, end the game as soon as the condition holds, with neutral rewards and no legal actions. Over the board a player must claim these draws; here no player can claim, and agents doing random playouts would otherwise never finish drawn endgames such as king against king. A player with no legal move still loses on the same turn, and a chess mate still wins even if it also completes a repetition.
 
 ## The chess agent weakens by sampling near-best moves
 
@@ -66,7 +78,7 @@ Killer moves cut the nodes searched by 2 to 6 times with the same results, at al
 
 ## Draw history lives in the state
 
-Draughts and chess repetition need earlier positions. They are kept in `DraughtsState` and `ChessState`, reset by any man or pawn move or capture, not in the simulator, so a state reached by different paths or reused in a search gives the same answer. See "No caches in simulators."
+Draughts and chess repetition need earlier positions. They are kept in `DraughtsState`, `ChessState` and `GrandChessState`, reset by any man or pawn move or capture, not in the simulator, so a state reached by different paths or reused in a search gives the same answer. See "No caches in simulators."
 
 ## MCTS weakens low levels with a temperature over visit counts
 
