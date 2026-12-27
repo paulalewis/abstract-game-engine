@@ -2,6 +2,8 @@ package com.castlefrog.agl
 
 import com.castlefrog.agl.domains.breakthrough.BreakthroughSimulator
 import com.castlefrog.agl.domains.breakthrough.BreakthroughState
+import com.castlefrog.agl.domains.amazons.AmazonsSimulator
+import com.castlefrog.agl.domains.amazons.AmazonsState
 import com.castlefrog.agl.domains.chess.ChessSimulator
 import com.castlefrog.agl.domains.chess.ChessState
 import com.castlefrog.agl.domains.connect4.Connect4Simulator
@@ -124,6 +126,17 @@ class CrossDomainSimulatorContractTest(
                         simulator = BreakthroughSimulator(),
                         mutateNested = { state: BreakthroughState ->
                             state.set(0, 0, BreakthroughState.EMPTY)
+                        }
+                    )
+                }
+            ),
+            arrayOf(
+                "Amazons",
+                {
+                    SimulatorContract.assertDomainContracts(
+                        simulator = AmazonsSimulator(),
+                        mutateNested = { state: AmazonsState ->
+                            state.set(4, 4, AmazonsState.ARROW)
                         }
                     )
                 }

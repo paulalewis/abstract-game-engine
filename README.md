@@ -6,6 +6,7 @@ It is designed for deterministic domains with perfect information.
 
 Domains:
 - [Breakthrough](https://en.wikipedia.org/wiki/Breakthrough_(board_game))
+- [Game of the Amazons](https://en.wikipedia.org/wiki/Game_of_the_Amazons)
 - [Chess](https://en.wikipedia.org/wiki/Chess)
 - [Grand Chess](https://en.wikipedia.org/wiki/Grand_Chess)
 - [Connect 4](https://en.wikipedia.org/wiki/Connect4)
