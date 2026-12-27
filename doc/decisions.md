@@ -66,6 +66,21 @@ A turn, the move and its arrow, is one `AmazonsAction`, so the start position ha
 ## An Amazons player who can move can always shoot
 
 After an amazon moves, the square it left is empty and the line back to it is clear, so shooting back is always legal. A player loses exactly when none of its amazons has an empty square next to it, and `calculateRewards` and `isTerminalState` test only that, without listing actions. There is no position where a player can move but has no shot, so no test or rule for one.
+## Lines of Action scores a double connection as a draw
+
+A capture can leave both sides connected at once. Sackson's *A Gamut of Games* scored this a draw in its first edition (1969) and a win for the mover in its second. The engine follows the first edition because, as Wikipedia's Lines of Action article reports, most tournaments today, including the World Championship at the Mind Sports Olympiad, score it a draw. It also lets `calculateRewards` judge from the board alone, without knowing who moved last.
+
+## Lines of Action passes with an action
+
+A player with no move gets one legal action, `pass`, instead of being skipped. Every turn then belongs to the player whose turn it is, agents see the pass as a move like Go's, and a replayed history has one action per ply. It is illegal while any move exists. If both players are stuck, their passes repeat the position and the game ends by threefold repetition.
+
+## Lines of Action actions carry a capture flag
+
+The action holds whether it captures, so its `toString` can write `b1xd3`. The flag is decided by the board, so a move whose flag is wrong is illegal rather than ignored; otherwise two actions for the same move would both be legal.
+
+## Lines of Action draws by repetition only
+
+The published rules have no draw by repetition or move count. Random play could repeat forever, so threefold repetition is an automatic draw as in the other domains (see "Draws are automatic"), counting positions since the last capture. No ply limit is added: a game has at most 22 captures, between captures there are finitely many positions, and each may occur only twice, so every game ends. Random games in the benchmark average about 210 plies, and `MctsConfig.maxPlayoutLength` caps playouts anyway. A connection is checked before repetition, so a connecting move that also repeats a position still wins.
 
 ## Core does not depend on domains
 
@@ -89,7 +104,7 @@ A ring may enclose empty cells, the opponent's stones, or the player's own stone
 
 ## Draws are automatic
 
-The fifty-move rule and threefold repetition in Chess and Grand Chess, and the draughts and Hexdame draw rules, end the game as soon as the condition holds, with neutral rewards and no legal actions. Over the board a player must claim these draws; here no player can claim, and agents doing random playouts would otherwise never finish drawn endgames such as king against king. A player with no legal move still loses on the same turn, and a chess mate still wins even if it also completes a repetition.
+The fifty-move rule and threefold repetition in Chess and Grand Chess, the draughts and Hexdame draw rules, and Lines of Action repetition end the game as soon as the condition holds, with neutral rewards and no legal actions. Over the board a player must claim these draws; here no player can claim, and agents doing random playouts would otherwise never finish drawn endgames such as king against king. In the draughts domains a player with no legal move still loses on the same turn, a chess mate still wins even if it also completes a repetition, and so does a Lines of Action connection.
 
 ## The chess agent weakens by sampling near-best moves
 
@@ -101,7 +116,7 @@ Killer moves cut the nodes searched by 2 to 6 times with the same results, at al
 
 ## Draw history lives in the state
 
-Draughts and chess repetition need earlier positions. They are kept in `DraughtsState`, `HexdameState`, `ChessState` and `GrandChessState`, reset by any man or pawn move or capture, not in the simulator, so a state reached by different paths or reused in a search gives the same answer. See "No caches in simulators."
+Draughts and chess repetition need earlier positions. They are kept in `DraughtsState`, `HexdameState`, `ChessState`, `GrandChessState` and `LinesOfActionState`, reset by any man or pawn move or capture (in Lines of Action, by any capture), not in the simulator, so a state reached by different paths or reused in a search gives the same answer. See "No caches in simulators."
 
 ## MCTS weakens low levels with a temperature over visit counts
 
