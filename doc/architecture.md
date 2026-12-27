@@ -20,6 +20,7 @@ Data flow for one step: a caller asks the simulator for legal actions, an agent 
 Domain-specific state:
 
 - Draughts tracks an unfinished multi-jump (`mustContinueFromX`, pending captures) in the state. For the draw rules it also keeps the positions since the last man move or capture, a king-move counter, and the endgame material group with its move counter; these update only when a turn ends.
+- Hexdame tracks a multi-jump and the draw history the way Draughts does, with a king-move counter but no endgame groups. The hexagon is stored in a 9×9 array indexed by letter and number file; the cells with the two more than 4 apart are unused.
 - Go keeps the board colorings seen so far in the state for superko, and a pass counter.
 - Chess keeps castling rights, en-passant file, the halfmove clock, and the position keys seen since the last pawn move or capture (for threefold repetition) in the state.
 - Grand Chess keeps the en-passant file, the halfmove clock, and the position keys since the last pawn move or capture, like Chess, but no castling rights. The pieces a pawn may promote to are not stored: they are worked out from the pieces missing from the board.

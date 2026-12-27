@@ -30,7 +30,7 @@ Earlier simulators cached legal actions, column heights, or the previous action 
 
 ## stateTransition validates only the action given
 
-Apps rebuild a position by replaying its history through `stateTransition`. Validating by generating every legal action made replay cost grow with the number of legal moves: in Go, a trial board and a superko scan per empty point, 98% of a 300-move 19×19 replay. Validating one action with `isLegalAction` is a single trial board. Do not go back to `calculateLegalActions` inside `stateTransition` for a domain that overrides `isLegalAction`. An override must agree with `calculateLegalActions`; `SimulatorContract` checks this for every domain. Draughts keeps the default because the majority-capture rule needs every capture found anyway.
+Apps rebuild a position by replaying its history through `stateTransition`. Validating by generating every legal action made replay cost grow with the number of legal moves: in Go, a trial board and a superko scan per empty point, 98% of a 300-move 19×19 replay. Validating one action with `isLegalAction` is a single trial board. Do not go back to `calculateLegalActions` inside `stateTransition` for a domain that overrides `isLegalAction`. An override must agree with `calculateLegalActions`; `SimulatorContract` checks this for every domain. Draughts and Hexdame keep the default because the majority-capture rule needs every capture found anyway.
 
 ## Each domain keeps its own code
 
@@ -43,6 +43,14 @@ The Grand Chess rules name only stalemate as a draw. The engine also applies the
 ## Grand Chess promotion choices come from the board
 
 A pawn may promote only to a captured piece of its own side. Since no promotion can add a piece beyond the starting set, the captured pieces are the starting set minus the pieces on the board, so the state stores nothing for them and two states with the same board always agree. Do not add a captured-pieces field to the state; it could disagree with the board.
+
+## Hexdame plays a multi-jump as several actions
+
+As in Draughts, each jump is its own action, and the state holds the jumping piece and the pieces jumped so far until the capture ends. Agents then see the same kind of move in both draughts domains, and a king's landing is a choice at each step. A capture that would turn back 180° needs no rule of its own: the piece it would jump is still on the board and already jumped.
+
+## Hexdame adds a 25-king-move draw
+
+The Hexdame rules name only threefold repetition as a draw. With flying kings, play could go on without end, so the engine also draws after 25 king moves each without a capture, the rule from international draughts. The endgame limits of international draughts are not copied: they are tuned to the square board, and three kings are said to beat one king in Hexdame. If this cuts off real wins, raise the limit rather than drop it.
 
 ## Core does not depend on domains
 
@@ -66,7 +74,7 @@ A ring may enclose empty cells, the opponent's stones, or the player's own stone
 
 ## Draws are automatic
 
-The fifty-move rule and threefold repetition in Chess and Grand Chess, and the draughts draw rules, end the game as soon as the condition holds, with neutral rewards and no legal actions. Over the board a player must claim these draws; here no player can claim, and agents doing random playouts would otherwise never finish drawn endgames such as king against king. A player with no legal move still loses on the same turn, and a chess mate still wins even if it also completes a repetition.
+The fifty-move rule and threefold repetition in Chess and Grand Chess, and the draughts and Hexdame draw rules, end the game as soon as the condition holds, with neutral rewards and no legal actions. Over the board a player must claim these draws; here no player can claim, and agents doing random playouts would otherwise never finish drawn endgames such as king against king. A player with no legal move still loses on the same turn, and a chess mate still wins even if it also completes a repetition.
 
 ## The chess agent weakens by sampling near-best moves
 
@@ -78,7 +86,7 @@ Killer moves cut the nodes searched by 2 to 6 times with the same results, at al
 
 ## Draw history lives in the state
 
-Draughts and chess repetition need earlier positions. They are kept in `DraughtsState`, `ChessState` and `GrandChessState`, reset by any man or pawn move or capture, not in the simulator, so a state reached by different paths or reused in a search gives the same answer. See "No caches in simulators."
+Draughts and chess repetition need earlier positions. They are kept in `DraughtsState`, `HexdameState`, `ChessState` and `GrandChessState`, reset by any man or pawn move or capture, not in the simulator, so a state reached by different paths or reused in a search gives the same answer. See "No caches in simulators."
 
 ## MCTS weakens low levels with a temperature over visit counts
 
