@@ -22,6 +22,7 @@ import com.castlefrog.agl.domains.hex.HexPlayoutPolicy
 import com.castlefrog.agl.domains.hex.HexSimulator
 import com.castlefrog.agl.domains.hexdame.HexdameSimulator
 import com.castlefrog.agl.domains.linesofaction.LinesOfActionSimulator
+import com.castlefrog.agl.domains.shogi.ShogiSimulator
 import java.util.Locale
 import java.util.Random
 import kotlin.system.exitProcess
@@ -104,6 +105,7 @@ fun cases(): List<BenchmarkCase<*, *>> = listOf(
     ),
     BenchmarkCase("chess", ChessSimulator(), games = 1000),
     BenchmarkCase("grandchess", GrandChessSimulator(), games = 200),
+    BenchmarkCase("shogi", ShogiSimulator(), games = 200),
     BenchmarkCase("draughts", DraughtsSimulator(), games = 2000),
     BenchmarkCase("hexdame", HexdameSimulator(), games = 2000),
     BenchmarkCase("breakthrough", BreakthroughSimulator(), games = 20000),

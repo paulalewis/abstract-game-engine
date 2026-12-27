@@ -16,6 +16,7 @@ Domains:
 - [Hex](https://en.wikipedia.org/wiki/Hex_%28board_game%29)
 - [Hexdame](https://en.wikipedia.org/wiki/Hexdame)
 - [Lines of Action](https://en.wikipedia.org/wiki/Lines_of_Action)
+- [Shogi](https://en.wikipedia.org/wiki/Shogi)
 
 Agents:
 - random - agent randomly selects an action

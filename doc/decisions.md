@@ -30,7 +30,7 @@ Earlier simulators cached legal actions, column heights, or the previous action 
 
 ## stateTransition validates only the action given
 
-Apps rebuild a position by replaying its history through `stateTransition`. Validating by generating every legal action made replay cost grow with the number of legal moves: in Go, a trial board and a superko scan per empty point, 98% of a 300-move 19×19 replay. Validating one action with `isLegalAction` is a single trial board. Do not go back to `calculateLegalActions` inside `stateTransition` for a domain that overrides `isLegalAction`. An override must agree with `calculateLegalActions`; `SimulatorContract` checks this for every domain. Draughts and Hexdame keep the default because the majority-capture rule needs every capture found anyway.
+Apps rebuild a position by replaying its history through `stateTransition`. Validating by generating every legal action made replay cost grow with the number of legal moves: in Go, a trial board and a superko scan per empty point, 98% of a 300-move 19×19 replay. Validating one action with `isLegalAction` is a single trial board. Do not go back to `calculateLegalActions` inside `stateTransition` for a domain that overrides `isLegalAction`. An override must agree with `calculateLegalActions`; `SimulatorContract` checks this for every domain. Draughts and Hexdame keep the default because the majority-capture rule needs every capture found anyway. Shogi overrides it like Chess: a board move needs only the moving piece's moves and one check test, and a drop needs only the drop rules, so replay does not generate every drop on every empty square.
 
 ## Each domain keeps its own code
 
@@ -81,6 +81,21 @@ The action holds whether it captures, so its `toString` can write `b1xd3`. The f
 ## Lines of Action draws by repetition only
 
 The published rules have no draw by repetition or move count. Random play could repeat forever, so threefold repetition is an automatic draw as in the other domains (see "Draws are automatic"), counting positions since the last capture. No ply limit is added: a game has at most 22 captures, between captures there are finitely many positions, and each may occur only twice, so every game ends. Random games in the benchmark average about 210 plies, and `MctsConfig.maxPlayoutLength` caps playouts anyway. A connection is checked before repetition, so a connecting move that also repeats a position still wins.
+## Shogi draws after 512 plies
+
+Drops put captured pieces back, so random Shogi games rarely repeat a position and may never end. After `ShogiSimulator.MAX_PLIES` (512) plies the game is an automatic draw, like the other automatic draws (see "Draws are automatic"); a player with no legal move still loses on that ply. 512 is longer than almost any real game, so it should rarely cut off real play; in the benchmark, uniform random games average about 400 plies and about two in five end drawn. Lower it only for playouts, through `MctsConfig.maxPlayoutLength`, not here.
+
+## Shogi has no impasse rule
+
+When both kings have entered the enemy camp, a game may stall. Professional play settles this by agreement and then the 24-point count; amateur and computer play use point-count declaration rules, which differ between organizations, with conditions on pieces in the camp. None is a rule of the board alone that fires without a player's choice, and picking one would make the engine disagree with the others. The ply limit ends a stalled game as a draw instead. Add a declaration action if a caller needs one.
+
+## Shogi perpetual check counts from the first occurrence
+
+Sennichite with perpetual check loses for the checking player. The engine counts the moves from the position's first occurrence to its fourth, and the checking player is one whose every move in that span gave check. Rule texts speak of the moves of the repetition without fixing its start; counting from the first occurrence asks the most of a claim of perpetual check, so a player who mixed in quiet moves draws rather than loses. If both players checked on every move, it is a draw.
+
+## Shogi uchifuzume tests board replies only
+
+A pawn drop is illegal if it gives checkmate, which means asking whether the opponent has a legal reply. A pawn checks from the adjacent square, so nothing can be interposed and no drop can be a reply; only a board move can capture the pawn or move the king. The reply test therefore generates board moves only and never asks whether a drop is legal, so it cannot recurse. Do not "complete" it by calling the full legal-move generator there.
 
 ## Core does not depend on domains
 
@@ -104,7 +119,7 @@ A ring may enclose empty cells, the opponent's stones, or the player's own stone
 
 ## Draws are automatic
 
-The fifty-move rule and threefold repetition in Chess and Grand Chess, the draughts and Hexdame draw rules, and Lines of Action repetition end the game as soon as the condition holds, with neutral rewards and no legal actions. Over the board a player must claim these draws; here no player can claim, and agents doing random playouts would otherwise never finish drawn endgames such as king against king. In the draughts domains a player with no legal move still loses on the same turn, a chess mate still wins even if it also completes a repetition, and so does a Lines of Action connection.
+The fifty-move rule and threefold repetition in Chess and Grand Chess, the draughts and Hexdame draw rules, Lines of Action repetition, and Shogi's sennichite and ply limit end the game as soon as the condition holds, with neutral rewards and no legal actions. Over the board a player must claim these draws; here no player can claim, and agents doing random playouts would otherwise never finish drawn endgames such as king against king. In the draughts domains and Shogi a player with no legal move still loses on the same turn, a chess mate still wins even if it also completes a repetition, and so does a Lines of Action connection.
 
 ## The chess agent weakens by sampling near-best moves
 
@@ -116,7 +131,7 @@ Killer moves cut the nodes searched by 2 to 6 times with the same results, at al
 
 ## Draw history lives in the state
 
-Draughts and chess repetition need earlier positions. They are kept in `DraughtsState`, `HexdameState`, `ChessState`, `GrandChessState` and `LinesOfActionState`, reset by any man or pawn move or capture (in Lines of Action, by any capture), not in the simulator, so a state reached by different paths or reused in a search gives the same answer. See "No caches in simulators."
+Draughts and chess repetition need earlier positions. They are kept in `DraughtsState`, `HexdameState`, `ChessState` and `GrandChessState`, reset by any man or pawn move or capture; in `LinesOfActionState`, reset by any capture; and in `ShogiState`, never reset because drops let any position recur. They are not kept in the simulator, so a state reached by different paths or reused in a search gives the same answer. See "No caches in simulators."
 
 ## MCTS weakens low levels with a temperature over visit counts
 

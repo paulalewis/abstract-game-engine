@@ -23,6 +23,8 @@ import com.castlefrog.agl.domains.hexdame.HexdameSimulator
 import com.castlefrog.agl.domains.hexdame.HexdameState
 import com.castlefrog.agl.domains.linesofaction.LinesOfActionSimulator
 import com.castlefrog.agl.domains.linesofaction.LinesOfActionState
+import com.castlefrog.agl.domains.shogi.ShogiSimulator
+import com.castlefrog.agl.domains.shogi.ShogiState
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -95,6 +97,17 @@ class CrossDomainSimulatorContractTest(
                         simulator = GrandChessSimulator(),
                         mutateNested = { state: GrandChessState ->
                             state.set(0, 2, GrandChessState.EMPTY)
+                        }
+                    )
+                }
+            ),
+            arrayOf(
+                "Shogi",
+                {
+                    SimulatorContract.assertDomainContracts(
+                        simulator = ShogiSimulator(),
+                        mutateNested = { state: ShogiState ->
+                            state.hands[0][ShogiState.PAWN] += 1
                         }
                     )
                 }
