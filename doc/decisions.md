@@ -22,7 +22,7 @@ Agents doing tree search and callers keeping history hold on to earlier states, 
 
 ## No caches in simulators
 
-Earlier simulators cached legal actions, column heights, or the previous action (an LRU cache, a Connect 4 cache, the Havannah `prevActionCache`). Each cache went stale when a state was reused or reached a different way, and gave wrong wins or moves. Simulators compute everything from the state passed in.
+Earlier simulators cached legal actions, column heights, or the previous action (an LRU cache, a Connect 4 cache, the Havannah `prevActionCache`). Each cache went stale when a state was reused or reached a different way, and gave wrong wins or moves. Simulators compute everything from the state passed in. That includes scratch memory: Connect 4 kept its column-heights array as a field after the cache was removed, and two threads sharing one simulator overwrote each other's heights. Keep working arrays local to the call, so one simulator can be shared across threads.
 
 ## Actions are a list with one entry per player
 
