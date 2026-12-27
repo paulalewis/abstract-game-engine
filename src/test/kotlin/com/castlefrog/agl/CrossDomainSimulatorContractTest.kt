@@ -21,6 +21,8 @@ import com.castlefrog.agl.domains.hex.HexSimulator
 import com.castlefrog.agl.domains.hex.HexState
 import com.castlefrog.agl.domains.hexdame.HexdameSimulator
 import com.castlefrog.agl.domains.hexdame.HexdameState
+import com.castlefrog.agl.domains.linesofaction.LinesOfActionSimulator
+import com.castlefrog.agl.domains.linesofaction.LinesOfActionState
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -137,6 +139,17 @@ class CrossDomainSimulatorContractTest(
                         simulator = AmazonsSimulator(),
                         mutateNested = { state: AmazonsState ->
                             state.set(4, 4, AmazonsState.ARROW)
+                        }
+                    )
+                }
+            ),
+            arrayOf(
+                "Lines of Action",
+                {
+                    SimulatorContract.assertDomainContracts(
+                        simulator = LinesOfActionSimulator(),
+                        mutateNested = { state: LinesOfActionState ->
+                            state.set(1, 0, LinesOfActionState.EMPTY)
                         }
                     )
                 }

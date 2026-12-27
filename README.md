@@ -15,6 +15,7 @@ Domains:
 - [Havannah](https://en.wikipedia.org/wiki/Havannah)
 - [Hex](https://en.wikipedia.org/wiki/Hex_%28board_game%29)
 - [Hexdame](https://en.wikipedia.org/wiki/Hexdame)
+- [Lines of Action](https://en.wikipedia.org/wiki/Lines_of_Action)
 
 Agents:
 - random - agent randomly selects an action
