@@ -30,7 +30,7 @@ Earlier simulators cached legal actions, column heights, or the previous action 
 
 ## stateTransition validates only the action given
 
-Apps rebuild a position by replaying its history through `stateTransition`. Validating by generating every legal action made replay cost grow with the number of legal moves: in Go, a trial board and a superko scan per empty point, 98% of a 300-move 19×19 replay. Validating one action with `isLegalAction` is a single trial board. Do not go back to `calculateLegalActions` inside `stateTransition` for a domain that overrides `isLegalAction`. An override must agree with `calculateLegalActions`; `SimulatorContract` checks this for every domain. Draughts and Hexdame keep the default because the majority-capture rule needs every capture found anyway. Shogi overrides it like Chess: a board move needs only the moving piece's moves and one check test, and a drop needs only the drop rules, so replay does not generate every drop on every empty square.
+Apps rebuild a position by replaying its history through `stateTransition`. Validating by generating every legal action made replay cost grow with the number of legal moves: in Go, a trial board and a superko scan per empty point, 98% of a 300-move 19×19 replay. Validating one action with `isLegalAction` is a single trial board. Do not go back to `calculateLegalActions` inside `stateTransition` for a domain that overrides `isLegalAction`. An override must agree with `calculateLegalActions`; `SimulatorContract` checks this for every domain. Draughts and Hexdame keep the default because the majority-capture rule needs every capture found anyway. Shogi overrides it like Chess: a board move needs only the moving piece's moves and one check test, and a drop needs only the drop rules, so replay does not generate every drop on every empty square. Xiangqi overrides it like Chess too: one piece's moves and one check test, instead of every move with a check test each.
 
 ## Each domain keeps its own code
 
@@ -97,6 +97,22 @@ Sennichite with perpetual check loses for the checking player. The engine counts
 
 A pawn drop is illegal if it gives checkmate, which means asking whether the opponent has a legal reply. A pawn checks from the adjacent square, so nothing can be interposed and no drop can be a reply; only a board move can capture the pawn or move the king. The reply test therefore generates board moves only and never asks whether a drop is legal, so it cannot recurse. Do not "complete" it by calling the full legal-move generator there.
 
+## Xiangqi repetition is threefold, and perpetual check loses
+
+The Asian Xiangqi Federation rules forbid perpetual check and perpetual chasing and otherwise let a repeated position be ruled a draw. The engine needs a fixed point at which to end the game, and ends it automatically (see "Draws are automatic") when the same board and side to move occur for the third time, as in Chess. A player who gave check with every one of their moves from the position's first occurrence to its third loses, counted as in Shogi (see "Shogi perpetual check counts from the first occurrence"); if both did, or neither, it is a draw. Positions are kept only since the last capture or forward soldier step, since neither can be undone.
+
+## Xiangqi has no perpetual-chase rule
+
+The chase rules depend on which pieces are attacked, whether they are protected, and which pieces are exempt, and they take pages to state. The engine leaves them out: a repetition without perpetual check is a draw, even when one side was chasing. This can score as a draw a game that the federation rules would score as a loss for the chaser. Add the chase rules, or a simpler version, when a caller needs them, and keep perpetual check checked first.
+
+## Xiangqi draws when neither side can cross the river
+
+When only generals, advisors and elephants are left, neither side can ever give check: advisors stay in their palace, elephants on their own side of the river, and generals in their palace, and a move that would make the generals face each other is illegal. Random play would then wander until the ply limit, so the game is an automatic draw as soon as no chariot, horse, cannon or soldier is on the board. A player with no legal move still loses on that turn, checked first. A soldier counts wherever it stands, even if it can no longer reach the enemy general.
+
+## Xiangqi draws after 512 plies
+
+The rules have no move-count draw. Random play can go on for a long time without a capture or a threefold repetition, so after `XiangqiSimulator.MAX_PLIES` (512) plies the game is an automatic draw, the same limit as Shogi; a player with no legal move still loses on that ply. In 2,000 uniform random games about a third reached the limit; the rest ended by mate or no legal move (about half), no attacking pieces (about one in eight) or repetition. Lower it only for playouts, through `MctsConfig.maxPlayoutLength`, not here.
+
 ## Core does not depend on domains
 
 `AdversarialRewards` and turn helpers live in `domains`, not core, so the core interfaces do not assume two-player zero-sum games.
@@ -119,7 +135,7 @@ A ring may enclose empty cells, the opponent's stones, or the player's own stone
 
 ## Draws are automatic
 
-The fifty-move rule and threefold repetition in Chess and Grand Chess, the draughts and Hexdame draw rules, Lines of Action repetition, and Shogi's sennichite and ply limit end the game as soon as the condition holds, with neutral rewards and no legal actions. Over the board a player must claim these draws; here no player can claim, and agents doing random playouts would otherwise never finish drawn endgames such as king against king. In the draughts domains and Shogi a player with no legal move still loses on the same turn, a chess mate still wins even if it also completes a repetition, and so does a Lines of Action connection.
+The fifty-move rule and threefold repetition in Chess and Grand Chess, the draughts and Hexdame draw rules, Lines of Action repetition, Shogi's sennichite and ply limit, and Xiangqi's repetition, ply limit and no-attacker draw end the game as soon as the condition holds, with neutral rewards and no legal actions. Over the board a player must claim these draws; here no player can claim, and agents doing random playouts would otherwise never finish drawn endgames such as king against king. In the draughts domains, Shogi and Xiangqi a player with no legal move still loses on the same turn, a chess mate still wins even if it also completes a repetition, and so does a Lines of Action connection.
 
 ## The chess agent weakens by sampling near-best moves
 
@@ -131,7 +147,7 @@ Killer moves cut the nodes searched by 2 to 6 times with the same results, at al
 
 ## Draw history lives in the state
 
-Draughts and chess repetition need earlier positions. They are kept in `DraughtsState`, `HexdameState`, `ChessState` and `GrandChessState`, reset by any man or pawn move or capture; in `LinesOfActionState`, reset by any capture; and in `ShogiState`, never reset because drops let any position recur. They are not kept in the simulator, so a state reached by different paths or reused in a search gives the same answer. See "No caches in simulators."
+Draughts and chess repetition need earlier positions. They are kept in `DraughtsState`, `HexdameState`, `ChessState` and `GrandChessState`, reset by any man or pawn move or capture; in `LinesOfActionState`, reset by any capture; in `ShogiState`, never reset because drops let any position recur; and in `XiangqiState`, reset by any capture or forward soldier step. They are not kept in the simulator, so a state reached by different paths or reused in a search gives the same answer. See "No caches in simulators."
 
 ## MCTS weakens low levels with a temperature over visit counts
 

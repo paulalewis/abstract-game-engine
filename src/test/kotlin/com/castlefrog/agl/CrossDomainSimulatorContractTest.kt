@@ -25,6 +25,8 @@ import com.castlefrog.agl.domains.linesofaction.LinesOfActionSimulator
 import com.castlefrog.agl.domains.linesofaction.LinesOfActionState
 import com.castlefrog.agl.domains.shogi.ShogiSimulator
 import com.castlefrog.agl.domains.shogi.ShogiState
+import com.castlefrog.agl.domains.xiangqi.XiangqiSimulator
+import com.castlefrog.agl.domains.xiangqi.XiangqiState
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -108,6 +110,18 @@ class CrossDomainSimulatorContractTest(
                         simulator = ShogiSimulator(),
                         mutateNested = { state: ShogiState ->
                             state.hands[0][ShogiState.PAWN] += 1
+                        }
+                    )
+                }
+            ),
+            arrayOf(
+                "Xiangqi",
+                {
+                    SimulatorContract.assertDomainContracts(
+                        simulator = XiangqiSimulator(),
+                        mutateNested = { state: XiangqiState ->
+                            state.set(0, 3, XiangqiState.EMPTY)
+                            state.positionHistory.add("mutated")
                         }
                     )
                 }

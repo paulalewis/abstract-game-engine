@@ -17,6 +17,7 @@ Domains:
 - [Hexdame](https://en.wikipedia.org/wiki/Hexdame)
 - [Lines of Action](https://en.wikipedia.org/wiki/Lines_of_Action)
 - [Shogi](https://en.wikipedia.org/wiki/Shogi)
+- [Xiangqi](https://en.wikipedia.org/wiki/Xiangqi)
 
 Agents:
 - random - agent randomly selects an action
