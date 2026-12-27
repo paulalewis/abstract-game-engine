@@ -59,6 +59,13 @@ The ticket asks for `b2-b3` and `b2xc3`, and an action alone cannot tell a captu
 ## Breakthrough is 8×8 only
 
 The rules allow other sizes, filling two rows at each end. The code reads the size from `BreakthroughState.SIZE` throughout, so a square board of another size would work by changing that constant, but it is not an option: there is no constructor parameter and other sizes are untested. Add one when a size is asked for, and test the 22-move start and the no-draw bound for it.
+## An Amazons turn is one action
+
+A turn, the move and its arrow, is one `AmazonsAction`, so the start position has 2,176 legal actions. The alternative was two actions by the same player, move then shoot, with the moved amazon held in the state as Hexdame holds a multi-jump; at the start that is 80 moves, then up to 32 shots. One action was chosen because every action is then a whole turn: the state is only the board and the side to move, no state is ever half a turn, `History` records one entry per turn, and the notation (`d1-d7/g7`) names one thing. The large sets are cheap to check, since `isLegalAction` walks two lines, but costly to list; an agent or playout policy that wants smaller branching can pick a move and then a shot itself. Change to two actions only together with whatever agent needs it, and keep the rule that a move is offered only if it leaves a shot (it always does: see the next entry).
+
+## An Amazons player who can move can always shoot
+
+After an amazon moves, the square it left is empty and the line back to it is clear, so shooting back is always legal. A player loses exactly when none of its amazons has an empty square next to it, and `calculateRewards` and `isTerminalState` test only that, without listing actions. There is no position where a player can move but has no shot, so no test or rule for one.
 
 ## Core does not depend on domains
 

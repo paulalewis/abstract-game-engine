@@ -15,12 +15,13 @@ Dependencies point inward: domains and agents depend on core, and domains may de
 
 Data flow for one step: a caller asks the simulator for legal actions, an agent picks one, the caller builds a per-player actions list and calls `stateTransition`. The simulator validates the action for the player to move with `requireLegalAction`, copies the state, applies the move to the copy, and returns it. Rewards and terminality are computed from the state alone, with no cache.
 
-`isLegalAction` defaults to generating every legal action and looking the given one up. A domain overrides it when one action can be checked more cheaply. Go does, with one trial board and one superko scan; Hex and Havannah do, by checking the one cell and the game-over test; Breakthrough does, by checking the one square and the win test. Chess and Grand Chess do, by checking the draw counters, generating moves for the moving piece only, and testing that one move for check. Domains on the default still pass `calculateLegalActions` to `requireLegalAction`.
+`isLegalAction` defaults to generating every legal action and looking the given one up. A domain overrides it when one action can be checked more cheaply. Go does, with one trial board and one superko scan; Hex and Havannah do, by checking the one cell and the game-over test; Breakthrough does, by checking the one square and the win test. Chess and Grand Chess do, by checking the draw counters, generating moves for the moving piece only, and testing that one move for check. Amazons does, by walking the move's and the arrow's two lines. Domains on the default still pass `calculateLegalActions` to `requireLegalAction`.
 
 Domain-specific state:
 
 - Draughts tracks an unfinished multi-jump (`mustContinueFromX`, pending captures) in the state. For the draw rules it also keeps the positions since the last man move or capture, a king-move counter, and the endgame material group with its move counter; these update only when a turn ends.
 - Hexdame tracks a multi-jump and the draw history the way Draughts does, with a king-move counter but no endgame groups. The hexagon is stored in a 9×9 array indexed by letter and number file; the cells with the two more than 4 apart are unused.
+- Amazons keeps only the board (amazons and arrows) and the side to move: a turn is one action and there are no draw rules.
 - Go keeps the board colorings seen so far in the state for superko, and a pass counter.
 - Chess keeps castling rights, en-passant file, the halfmove clock, and the position keys seen since the last pawn move or capture (for threefold repetition) in the state.
 - Grand Chess keeps the en-passant file, the halfmove clock, and the position keys since the last pawn move or capture, like Chess, but no castling rights. The pieces a pawn may promote to are not stored: they are worked out from the pieces missing from the board.
