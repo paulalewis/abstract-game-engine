@@ -15,6 +15,8 @@ import com.castlefrog.agl.domains.havannah.HavannahSimulator
 import com.castlefrog.agl.domains.havannah.HavannahState
 import com.castlefrog.agl.domains.hex.HexSimulator
 import com.castlefrog.agl.domains.hex.HexState
+import com.castlefrog.agl.domains.hexdame.HexdameSimulator
+import com.castlefrog.agl.domains.hexdame.HexdameState
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -98,6 +100,17 @@ class CrossDomainSimulatorContractTest(
                         simulator = DraughtsSimulator(),
                         mutateNested = { state: DraughtsState ->
                             state.set(0, 2, DraughtsState.EMPTY)
+                        }
+                    )
+                }
+            ),
+            arrayOf(
+                "Hexdame",
+                {
+                    SimulatorContract.assertDomainContracts(
+                        simulator = HexdameSimulator(),
+                        mutateNested = { state: HexdameState ->
+                            state.set(0, 0, HexdameState.EMPTY)
                         }
                     )
                 }

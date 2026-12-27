@@ -18,6 +18,7 @@ import com.castlefrog.agl.domains.grandchess.GrandChessSimulator
 import com.castlefrog.agl.domains.havannah.HavannahSimulator
 import com.castlefrog.agl.domains.hex.HexPlayoutPolicy
 import com.castlefrog.agl.domains.hex.HexSimulator
+import com.castlefrog.agl.domains.hexdame.HexdameSimulator
 import java.util.Locale
 import java.util.Random
 import kotlin.system.exitProcess
@@ -100,7 +101,8 @@ fun cases(): List<BenchmarkCase<*, *>> = listOf(
     ),
     BenchmarkCase("chess", ChessSimulator(), games = 1000),
     BenchmarkCase("grandchess", GrandChessSimulator(), games = 200),
-    BenchmarkCase("draughts", DraughtsSimulator(), games = 2000)
+    BenchmarkCase("draughts", DraughtsSimulator(), games = 2000),
+    BenchmarkCase("hexdame", HexdameSimulator(), games = 2000)
 )
 
 /** Picks an action from the mover's legal set. The default is uniform. */

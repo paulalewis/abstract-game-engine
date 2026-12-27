@@ -12,6 +12,7 @@ Domains:
 - [Go](https://en.wikipedia.org/wiki/Go_(board_game))
 - [Havannah](https://en.wikipedia.org/wiki/Havannah)
 - [Hex](https://en.wikipedia.org/wiki/Hex_%28board_game%29)
+- [Hexdame](https://en.wikipedia.org/wiki/Hexdame)
 
 Agents:
 - random - agent randomly selects an action
