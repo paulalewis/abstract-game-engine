@@ -1,11 +1,16 @@
 package com.castlefrog.agl.domains.connect4
 
 import com.castlefrog.agl.IllegalActionException
+import com.castlefrog.agl.domains.AdversarialRewards
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.random.Random
 
 class Connect4SimulatorTest {
 
@@ -287,6 +292,59 @@ class Connect4SimulatorTest {
         // Correct bottom-row drop in column 3 is bit 21 → 2097152. A corrupted height of 22
         // would place the piece one row higher instead.
         assertEquals(Connect4State(longArrayOf(2097152, 0)), afterDrop)
+    }
+
+    @Test
+    fun fullBoardWithNoFourInARowIsADraw() {
+        // Colour by ((column / 2) + row) % 2: columns alternate, rows go in pairs, and both
+        // diagonals run in pairs, so neither side has four in a row. 21 pieces each.
+        val black = mutableListOf<Pair<Int, Int>>()
+        val white = mutableListOf<Pair<Int, Int>>()
+        for (column in 0 until Connect4State.WIDTH) {
+            for (row in 0 until Connect4State.HEIGHT) {
+                if ((column / 2 + row) % 2 == 0) black.add(column to row) else white.add(column to row)
+            }
+        }
+        val state = occupy(black, white)
+        val simulator = Connect4Simulator()
+
+        assertTrue(simulator.isTerminalState(state))
+        assertArrayEquals(AdversarialRewards.neutral(), simulator.calculateRewards(state))
+        assertTrue(simulator.calculateLegalActions(state).all { it.isEmpty() })
+    }
+
+    /** One simulator shared by several threads must give each game what a lone simulator gives. */
+    @Test
+    fun sharedSimulatorIsThreadSafe() {
+        val games = 400
+        val expected = (0 until games).map { seed -> randomGame(Connect4Simulator(), seed) }
+
+        val shared = Connect4Simulator()
+        val pool = Executors.newFixedThreadPool(4)
+        try {
+            val results = pool.invokeAll(
+                (0 until games).map { seed -> Callable { randomGame(shared, seed) } }
+            ).map { it.get() }
+            assertEquals(expected, results)
+        } finally {
+            pool.shutdown()
+            pool.awaitTermination(10, TimeUnit.SECONDS)
+        }
+    }
+
+    private fun randomGame(simulator: Connect4Simulator, seed: Int): List<Connect4State> {
+        val random = Random(seed)
+        var state = simulator.initialState
+        val states = mutableListOf(state)
+        while (!simulator.isTerminalState(state)) {
+            val action = simulator.calculateLegalActions(state)[state.agentTurn].random(random)
+            val actions = List(simulator.numberOfPlayers()) { player ->
+                if (player == state.agentTurn) action else null
+            }
+            state = simulator.stateTransition(state, actions)
+            states.add(state)
+        }
+        return states
     }
 
     private fun occupy(
