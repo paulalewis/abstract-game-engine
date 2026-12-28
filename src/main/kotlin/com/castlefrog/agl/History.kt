@@ -1,5 +1,7 @@
 package com.castlefrog.agl
 
+import java.util.Collections
+
 /**
  * Keeps track of state transition history.
  *
@@ -11,9 +13,11 @@ package com.castlefrog.agl
 class History<A : Action> {
     private val nodeList: MutableList<Node<A>> = mutableListOf()
 
-    /** Read-only view of history nodes in chronological order (root first). */
-    val nodes: List<Node<A>>
-        get() = nodeList
+    /**
+     * Read-only view of history nodes in chronological order (root first). It
+     * cannot be cast back to a mutable list, and it reflects later [add] calls.
+     */
+    val nodes: List<Node<A>> = Collections.unmodifiableList(nodeList)
 
     /**
      * One step in the trajectory: the state after applying [actions], or the

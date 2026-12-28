@@ -6,8 +6,10 @@ import com.castlefrog.agl.Action
  * A chess move from (fromX, fromY) to (toX, toY).
  * Coordinates are 0-based files (x) and ranks (y); white's back rank is y = 0.
  *
- * @param promotion piece type to promote a pawn to ([ChessState.KNIGHT]..[ChessState.QUEEN]),
- *        or 0 if not a promotion move
+ * @param promotion the piece a pawn promotes to, signed by the mover's color as pieces are on
+ *        the board: [ChessState.KNIGHT]..[ChessState.QUEEN] for White, and the negative of
+ *        those for Black, so a black `a2a1` promotion to a queen has `promotion = -5`
+ *        (`-ChessState.QUEEN`). 0 if not a promotion move.
  */
 data class ChessAction(
     val fromX: Int,

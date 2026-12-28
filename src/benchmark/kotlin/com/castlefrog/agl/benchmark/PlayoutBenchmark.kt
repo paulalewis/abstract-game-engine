@@ -186,9 +186,25 @@ class BenchmarkCase<S : State<S>, A : Action>(
             val estimate = evaluator?.evaluate(state, simulator, t.currentPlies, atCap)
             var now = System.nanoTime()
             t.rewards += now - mark
-            if (atCap) t.capped += 1
-            if (estimate != null) return estimate.also { t.endPlayout() }
-            if (atCap) return DoubleArray(simulator.numberOfPlayers()).also { t.endPlayout() }
+            if (estimate != null) {
+                if (atCap) t.capped += 1
+                return estimate.also { t.endPlayout() }
+            }
+            if (atCap) {
+                // As in MctsAgent, a finished game still gets its real rewards at the cap.
+                mark = now
+                val terminal = simulator.isTerminalState(state)
+                now = System.nanoTime()
+                t.terminal += now - mark
+                t.endPlayout()
+                if (!terminal) {
+                    t.capped += 1
+                    return DoubleArray(simulator.numberOfPlayers())
+                }
+                val rewards = simulator.calculateRewards(state).map { it.toDouble() }.toDoubleArray()
+                t.rewards += System.nanoTime() - now
+                return rewards
+            }
 
             mark = now
             val actions = policy.selectActions(state, simulator, random)

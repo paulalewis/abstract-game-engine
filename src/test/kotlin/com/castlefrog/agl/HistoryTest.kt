@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.test.assertFailsWith
 
 internal class HistoryTest {
 
@@ -43,6 +44,27 @@ internal class HistoryTest {
 
         assertEquals(listOf(TestAction(2), null), history.nodes[0].actions)
         assertNotSame(mutableActions, history.nodes[0].actions)
+    }
+
+    @Test
+    fun nodesCannotBeModifiedThroughACast() {
+        val history = History<TestAction>()
+        history.add(listOf(TestAction(1), null))
+
+        @Suppress("UNCHECKED_CAST")
+        val cast = history.nodes as MutableList<History.Node<TestAction>>
+        assertFailsWith<UnsupportedOperationException> { cast.clear() }
+        assertEquals(1, history.nodes.size)
+    }
+
+    @Test
+    fun nodesViewShowsLaterAdds() {
+        val history = History<TestAction>()
+        val nodes = history.nodes
+
+        history.add(listOf(TestAction(1), null))
+
+        assertEquals(1, nodes.size)
     }
 
     @Test

@@ -153,9 +153,9 @@ Draughts and chess repetition need earlier positions. They are kept in `Draughts
 
 A small search budget alone does not make a weak player that feels human: with few playouts the visit counts are noisy, and the agent makes odd moves while still never missing some tactics. Low `MctsLevel`s instead pick the final move with probability proportional to `visits^(1/temperature)`, a softmax over log visit counts. Moves the search likes are still the likeliest, so the agent plays plausible moves and makes plausible mistakes; temperature 0 is the usual most-visited move. The alternative, sometimes playing a random move, was rejected because a random move in a board game is often absurd. The level presets may be retuned, but keep the weakening in the final move choice, not in the search.
 
-## MCTS playouts are capped and score neutral at the cap
+## MCTS playouts are capped and an unfinished game scores neutral at the cap
 
-Random Go games may not end, and long random games in any domain cost time without telling the search much. A playout stops after `MctsConfig.maxPlayoutLength` steps and is scored by the `StateEvaluator` if there is one, otherwise as 0 for every player, the draw reward. A neutral score adds no bias toward either side; it only dilutes the estimate. Domains where random playouts are poor, such as Go, should supply a playout policy or evaluator rather than rely on the cap.
+Random Go games may not end, and long random games in any domain cost time without telling the search much. A playout stops after `MctsConfig.maxPlayoutLength` steps and is scored by the `StateEvaluator` if there is one. Otherwise a game that has already finished at the cap gets its real rewards, since the result is known and throwing it away would only add noise; an unfinished game scores 0 for every player, the draw reward. A neutral score adds no bias toward either side; it only dilutes the estimate. The benchmark's `--mode mcts` scores the cap the same way, so its timings and results match what the agent does. Domains where random playouts are poor, such as Go, should supply a playout policy or evaluator rather than rely on the cap.
 
 ## Random Go playouts stop by not filling own eyes
 
@@ -176,3 +176,23 @@ Uniform random Go never ends: players fill their own eyes, groups die, and the b
 ## The benchmark is a source set, not a test
 
 Timings vary by machine and load, so they cannot be test assertions, and a run takes about 40 seconds. Keeping the benchmark in its own source set keeps it out of the JAR and the test run while `build` still compiles it against the current API.
+
+## The Hex win check stays a search over a byte array
+
+Hex stores stones in bitboards, but `HexSimulator` finds a connection with a depth-first search over a byte array of cells. Moving the search onto the bitboards (flood-filling masks, as Lines of Action does) would be a modest gain, since rewards run twice per Hex step, but it is a rewrite of a correct rule for speed alone. The docs describe the search as it is. Do it when a benchmark asks for it, and keep `SimulatorContract` and the Hex win tests passing.
+
+## stateTransition ignores extra entries in the actions list
+
+`requireLegalAction` rejects a list too short to hold the entry for the player to move, and ignores any entries after it, even non-null ones. Rejecting extra non-null entries would be stricter, but it would change what every domain accepts and could break callers that pass a full-length list with stale entries for other players. The `IllegalActionException` KDoc and the spec state the current rule instead. Tighten it only together with a spec change and a test in every domain.
+
+## Hex and Havannah states are plain classes
+
+`HexState` and `HavannahState` hold arrays, so a `data class` would generate a public `copy(agentTurn = …)` that shares the board with the original and breaks "State transitions never mutate their input" for any caller who used it. They are plain classes with their own `equals`, `hashCode`, `toString` and deep `copy()`. Do not turn them back into data classes.
+
+## History.nodes is an unmodifiable view
+
+`History.nodes` wraps the backing list in `Collections.unmodifiableList`, so a caller cannot cast it to `MutableList` and change the history. It is a view rather than a copy so reading it in a loop allocates nothing, and it shows later `add` calls.
+
+## Go, Hex and Havannah actions print 1-based coordinates
+
+Go actions print in GTP coordinates, the notation Go programs exchange: columns `A` to `T` skipping `I`, which looks like `J` or `1`, and rows from 1 at the bottom, matching `GoState.toString`, which prints row 0 last. Hex and Havannah have no single standard, so they use the same letter and 1-based row as Go without skipping `I`; the row counts from the bottom row their `toString` prints. Their boards can be wider than 26, so columns past `Z` continue `AA`, `AB` as in spreadsheets. The old 0-based form (`A0`) disagreed with every published notation. Nothing in the library parses these strings; change them only with the spec and the action tests.

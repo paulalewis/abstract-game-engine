@@ -3,7 +3,7 @@ package com.castlefrog.agl.domains.havannah
 import com.castlefrog.agl.State
 import kotlin.math.max
 
-data class HavannahState(
+class HavannahState(
     val base: Int,
     val locations: Array<ByteArray>,
     var agentTurn: Byte
