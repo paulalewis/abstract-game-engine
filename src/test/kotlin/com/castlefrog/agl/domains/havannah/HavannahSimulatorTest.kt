@@ -365,6 +365,54 @@ class HavannahSimulatorTest {
         assertArrayEquals(intArrayOf(0, 0), simulator.calculateRewards(state))
     }
 
+    @Test
+    fun cornerPlusTwoSidesIsNotFork() {
+        // Corner (0, 0) with its neighbours on side x = 0 and side y = 0: a corner is not a side.
+        assertNoWin(listOf(0 to 0, 0 to 1, 1 to 0))
+    }
+
+    @Test
+    fun twoSidesAreNotFork() {
+        // A line from side y = 0 to the side through (3, 10), touching no corner.
+        assertNoWin((0..10).map { 3 to it })
+    }
+
+    @Test
+    fun halfRingAgainstEdgeIsNotRing() {
+        // Five stones close off side cells (0, 3) and (0, 4) against the x = 0 edge.
+        assertNoWin(listOf(0 to 2, 1 to 3, 1 to 4, 1 to 5, 0 to 5))
+    }
+
+    @Test
+    fun ringByPlayerToMoveIsNotDetected() {
+        // White rings the empty cell (7, 7). Only the player who just moved is checked for a ring.
+        val locations = Array(15) { ByteArray(15) }
+        for ((x, y) in listOf(6 to 6, 6 to 7, 7 to 6, 7 to 8, 8 to 7, 8 to 8)) {
+            locations[x][y] = HavannahState.LOCATION_WHITE
+        }
+        val simulator = HavannahSimulator(base = 8, pieRule = false)
+        assertArrayEquals(
+            intArrayOf(0, 0),
+            simulator.calculateRewards(HavannahState(8, locations, HavannahState.TURN_WHITE))
+        )
+        assertArrayEquals(
+            intArrayOf(-1, 1),
+            simulator.calculateRewards(HavannahState(8, locations, HavannahState.TURN_BLACK))
+        )
+    }
+
+    /** Base 8: black stones on [cells], having just moved, do not win. */
+    private fun assertNoWin(cells: List<Pair<Int, Int>>) {
+        val locations = Array(15) { ByteArray(15) }
+        for ((x, y) in cells) {
+            locations[x][y] = HavannahState.LOCATION_BLACK
+        }
+        val state = HavannahState(8, locations, HavannahState.TURN_WHITE)
+        val simulator = HavannahSimulator(base = 8, pieRule = false)
+        assertArrayEquals(intArrayOf(0, 0), simulator.calculateRewards(state))
+        assertFalse(simulator.isTerminalState(state))
+    }
+
     /**
      * Base 8, pie rule off. Black rings (7, 7) with six stones while white plays along the x = 0
      * edge. [centerOwner] is who takes (7, 7) first, or null to leave it empty.

@@ -22,7 +22,7 @@ Agents doing tree search and callers keeping history hold on to earlier states, 
 
 ## No caches in simulators
 
-Earlier simulators cached legal actions, column heights, or the previous action (an LRU cache, a Connect 4 cache, the Havannah `prevActionCache`). Each cache went stale when a state was reused or reached a different way, and gave wrong wins or moves. Simulators compute everything from the state passed in. That includes scratch memory: Connect 4 kept its column-heights array as a field after the cache was removed, and two threads sharing one simulator overwrote each other's heights. Keep working arrays local to the call, so one simulator can be shared across threads.
+Earlier simulators cached legal actions, column heights, or the previous action (an LRU cache, a Connect 4 cache, the Havannah `prevActionCache`). Each cache went stale when a state was reused or reached a different way, and gave wrong wins or moves. Simulators compute everything from the state passed in. That includes scratch memory: Connect 4 kept its column-heights array as a field after the cache was removed, and two threads sharing one simulator overwrote each other's heights. Keep working arrays local to the call, so one simulator can be shared across threads. Read-only tables built in the constructor from its arguments, such as the Havannah neighbour and edge tables, are not caches: they depend on the board size, not on a state.
 
 ## Actions are a list with one entry per player
 
@@ -171,7 +171,7 @@ Uniform random Go never ends: players fill their own eyes, groups die, and the b
 
 ## Playout policies only where the benchmark shows a gain
 
-`./gradlew benchmark --args="--mode mcts"` decides. Go gains 20 to 40 times and Hex about 3 times. A fast uniform Havannah policy gained about 6%, because its win check, run again in `stateTransition`, dominates, so there is none. Draughts must find every capture for the majority rule and Chess must generate moves to test check, so a policy would not avoid the legal-move work. Add one when a measurement shows it pays.
+`./gradlew benchmark --args="--mode mcts"` decides. Go gains 20 to 40 times and Hex about 3 times. A fast uniform Havannah policy gained about 6%, because its win check, run again in `stateTransition`, dominated, so there is none. That was measured before the win check became about 4 times faster, so it may be worth measuring again. Draughts must find every capture for the majority rule and Chess must generate moves to test check, so a policy would not avoid the legal-move work. Add one when a measurement shows it pays.
 
 ## The benchmark is a source set, not a test
 
