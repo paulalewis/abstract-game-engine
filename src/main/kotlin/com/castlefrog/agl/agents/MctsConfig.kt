@@ -22,8 +22,9 @@ import kotlin.time.Duration
  *           1 picks in proportion to visits, and higher values play closer to random.
  *           Used to weaken low levels.
  * @property maxPlayoutLength the most steps one playout may play from a new node. A
- *           playout that reaches it is scored by [evaluator] if there is one, and
- *           otherwise as neutral (0 for every player). Keeps playouts finite in games
+ *           playout that reaches it is scored by [evaluator] if there is one;
+ *           otherwise a finished game gets its real rewards and an unfinished one
+ *           scores neutral (0 for every player). Keeps playouts finite in games
  *           such as Go, where random play may never end.
  * @property playoutPolicy picks the moves in a playout
  * @property evaluator optionally ends playouts early with estimated rewards

@@ -2,7 +2,7 @@ package com.castlefrog.agl.domains.hex
 
 import com.castlefrog.agl.State
 
-data class HexState(
+class HexState(
     val boardSize: Int,
     val bitBoards: Array<ByteArray> = Array(2) {
         ByteArray((boardSize * boardSize + java.lang.Byte.SIZE - 1) / java.lang.Byte.SIZE)

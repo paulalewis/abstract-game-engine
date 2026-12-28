@@ -19,7 +19,8 @@ interface StateEvaluator {
      * @param simulator the domain's rules
      * @param playoutLength steps played in this playout so far
      * @param atCap true when the playout has reached [MctsConfig.maxPlayoutLength] and
-     *        will not continue; returning null then scores the playout as neutral
+     *        will not continue; returning null then scores the playout by its real
+     *        rewards if the game has ended, and otherwise as neutral
      * @return the estimated reward for each player, on the same scale as
      *         [Simulator.calculateRewards], to end the playout here; or null to keep
      *         playing
