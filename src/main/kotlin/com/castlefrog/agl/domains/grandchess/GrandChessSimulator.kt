@@ -30,12 +30,18 @@ class GrandChessSimulator : Simulator<GrandChessState, GrandChessAction> {
 
     override fun calculateRewards(state: GrandChessState): IntArray {
         val turn = state.agentTurn.toInt()
-        if (generateLegalActions(state).isEmpty() && isInCheck(state, turn)) {
+        if (!hasLegalMove(state) && isInCheck(state, turn)) {
             return if (turn == 0) AdversarialRewards.secondPlayerWins() else AdversarialRewards.firstPlayerWins()
         }
         // Stalemate, the fifty-move rule and threefold repetition are draws.
         return AdversarialRewards.neutral()
     }
+
+    /**
+     * Over when the side to move has no legal move or a draw rule holds, as the default works
+     * out from [calculateLegalActions], but stopping at the first legal move.
+     */
+    override fun isTerminalState(state: GrandChessState): Boolean = !hasLegalMove(state) || isDrawByRule(state)
 
     override fun calculateLegalActions(state: GrandChessState): List<Set<GrandChessAction>> {
         val legal = listOf(mutableSetOf<GrandChessAction>(), mutableSetOf())
@@ -146,6 +152,23 @@ class GrandChessSimulator : Simulator<GrandChessState, GrandChessAction> {
         }
         moves.removeAll { isInCheck(movePieces(state, it), turn) }
         return moves
+    }
+
+    /** Whether the side to move has a move that does not leave its king in check, stopping at the first. */
+    internal fun hasLegalMove(state: GrandChessState): Boolean {
+        val turn = state.agentTurn.toInt()
+        val moves = ArrayList<GrandChessAction>()
+        for (x in 0 until GrandChessState.SIZE) {
+            for (y in 0 until GrandChessState.SIZE) {
+                if (!state.pieceBelongsToSide(state.get(x, y), turn)) continue
+                moves.clear()
+                addPieceMoves(state, x, y, turn, moves)
+                for (m in moves) {
+                    if (!isInCheck(movePieces(state, m), turn)) return true
+                }
+            }
+        }
+        return false
     }
 
     /** Adds the pseudo-legal moves of [turn]'s piece on (x, y). */

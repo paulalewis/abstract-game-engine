@@ -534,4 +534,22 @@ class ShogiSimulatorTest {
         assertArrayEquals(intArrayOf(0, 0), simulator.calculateRewards(state))
         assertFalse(isOver(play(state, "5b4b", "5h6h")))
     }
+
+    @Test
+    fun terminalTestAgreesWithTheDefaultDuringRandomGames() {
+        val random = kotlin.random.Random(75)
+        repeat(20) {
+            var state = simulator.initialState
+            while (true) {
+                val legalActions = simulator.calculateLegalActions(state)
+                // The Simulator default: over when no player has a legal action.
+                val defaultTerminal = legalActions.all { it.isEmpty() }
+                assertEquals(defaultTerminal, simulator.isTerminalState(state))
+                if (defaultTerminal) break
+                val turn = state.agentTurn.toInt()
+                val action = legalActions[turn].random(random)
+                state = simulator.stateTransition(state, if (turn == 0) listOf(action, null) else listOf(null, action))
+            }
+        }
+    }
 }

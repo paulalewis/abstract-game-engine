@@ -22,7 +22,7 @@ Agents doing tree search and callers keeping history hold on to earlier states, 
 
 ## No caches in simulators
 
-Earlier simulators cached legal actions, column heights, or the previous action (an LRU cache, a Connect 4 cache, the Havannah `prevActionCache`). Each cache went stale when a state was reused or reached a different way, and gave wrong wins or moves. Simulators compute everything from the state passed in. That includes scratch memory: Connect 4 kept its column-heights array as a field after the cache was removed, and two threads sharing one simulator overwrote each other's heights. Keep working arrays local to the call, so one simulator can be shared across threads. Read-only tables built in the constructor from its arguments, such as the Havannah neighbour and edge tables, are not caches: they depend on the board size, not on a state.
+Earlier simulators cached legal actions, column heights, or the previous action (an LRU cache, a Connect 4 cache, the Havannah `prevActionCache`). Each cache went stale when a state was reused or reached a different way, and gave wrong wins or moves. Simulators compute everything from the state passed in. That includes scratch memory: Connect 4 kept its column-heights array as a field after the cache was removed, and two threads sharing one simulator overwrote each other's heights. Keep working arrays local to the call, so one simulator can be shared across threads. Read-only tables built in the constructor from its arguments, such as the Havannah neighbour and edge tables, are not caches: they depend on the board size, not on a state. Passing a value in is not a cache: `ChessSimulator.applyMove` takes the parent's position key from the search, which builds it once per node and keeps nothing between calls.
 
 ## Actions are a list with one entry per player
 
@@ -31,6 +31,10 @@ Earlier simulators cached legal actions, column heights, or the previous action 
 ## stateTransition validates only the action given
 
 Apps rebuild a position by replaying its history through `stateTransition`. Validating by generating every legal action made replay cost grow with the number of legal moves: in Go, a trial board and a superko scan per empty point, 98% of a 300-move 19×19 replay. Validating one action with `isLegalAction` is a single trial board. Do not go back to `calculateLegalActions` inside `stateTransition` for a domain that overrides `isLegalAction`. An override must agree with `calculateLegalActions`; `SimulatorContract` checks this for every domain. Draughts and Hexdame keep the default because the majority-capture rule needs every capture found anyway. Shogi overrides it like Chess: a board move needs only the moving piece's moves and one check test, and a drop needs only the drop rules, so replay does not generate every drop on every empty square. Xiangqi overrides it like Chess too: one piece's moves and one check test, instead of every move with a check test each.
+
+## Chess-like terminal checks stop at the first legal move
+
+The default `isTerminalState` lists every legal action, so random playouts in Chess, Grand Chess, Shogi and Xiangqi spent half their time generating the move list a second time. These domains override it with `!hasLegalMove(state) || isDrawByRule(state)`, which stops at the first legal move; Chess and Grand Chess do the same in `calculateRewards`. In the benchmark this roughly doubled random-playout moves per second in Chess and Xiangqi, and raised it by about 1.6–1.8× in Shogi and Grand Chess. Keep the overrides and keep them equal to the default; each domain's simulator test compares them over seeded random games.
 
 ## Each domain keeps its own code
 

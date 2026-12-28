@@ -58,6 +58,13 @@ class ShogiSimulator : Simulator<ShogiState, ShogiAction> {
         return AdversarialRewards.neutral()
     }
 
+    /**
+     * Over when the side to move has no legal move or a draw rule holds, as the default works
+     * out from [calculateLegalActions], but stopping at the first legal move.
+     */
+    override fun isTerminalState(state: ShogiState): Boolean =
+        !hasLegalMove(state, state.agentTurn.toInt()) || isDrawByRule(state)
+
     override fun calculateLegalActions(state: ShogiState): List<Set<ShogiAction>> {
         val legal = listOf(mutableSetOf<ShogiAction>(), mutableSetOf())
         val moves = generateLegalActions(state)
@@ -70,7 +77,10 @@ class ShogiSimulator : Simulator<ShogiState, ShogiAction> {
 
     /** True when sennichite or the ply limit has ended the game. */
     internal fun isDrawByRule(state: ShogiState): Boolean =
-        state.positionHistory.size >= MAX_PLIES || fourfoldRepetitionStart(state, positionKey(state)) >= 0
+        state.positionHistory.size >= MAX_PLIES ||
+            // Skip building the key while the history is too short to hold a fourfold repetition.
+            (state.positionHistory.size >= 3 * MIN_REPETITION_CYCLE &&
+                fourfoldRepetitionStart(state, positionKey(state)) >= 0)
 
     /**
      * Checks [action] without generating every legal move: the moving piece's own moves and

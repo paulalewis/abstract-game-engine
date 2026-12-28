@@ -53,6 +53,13 @@ class XiangqiSimulator : Simulator<XiangqiState, XiangqiAction> {
         return AdversarialRewards.neutral()
     }
 
+    /**
+     * Over when the side to move has no legal move or a draw rule holds, as the default works
+     * out from [calculateLegalActions], but stopping at the first legal move.
+     */
+    override fun isTerminalState(state: XiangqiState): Boolean =
+        !hasLegalMove(state, state.agentTurn.toInt()) || isDrawByRule(state)
+
     override fun calculateLegalActions(state: XiangqiState): List<Set<XiangqiAction>> {
         val legal = listOf(mutableSetOf<XiangqiAction>(), mutableSetOf())
         val moves = legalMoves(state)
@@ -66,7 +73,9 @@ class XiangqiSimulator : Simulator<XiangqiState, XiangqiAction> {
     /** True when repetition, the ply limit, or the lack of attacking pieces has ended the game. */
     internal fun isDrawByRule(state: XiangqiState): Boolean =
         state.plies >= MAX_PLIES || !hasAttackingPiece(state) ||
-            threefoldRepetitionStart(state, positionKey(state)) >= 0
+            // Skip building the key while the history is too short to hold a threefold repetition.
+            (state.positionHistory.size >= 2 * MIN_REPETITION_CYCLE &&
+                threefoldRepetitionStart(state, positionKey(state)) >= 0)
 
     /**
      * Checks [action] without generating every legal move: the moving piece's own moves, one

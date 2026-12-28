@@ -431,4 +431,37 @@ class GrandChessSimulatorTest {
             simulator.stateTransition(simulator.initialState, listOf(GrandChessAction(4, 2, 4, 5), null))
         }
     }
+
+    @Test
+    fun terminalTestAndRewardsAgreeWithFullMoveGenerationDuringRandomGames() {
+        val random = kotlin.random.Random(75)
+        repeat(15) {
+            var state = simulator.initialState
+            while (true) {
+                val legalActions = simulator.calculateLegalActions(state)
+                // The Simulator default: over when no player has a legal action.
+                val defaultTerminal = legalActions.all { it.isEmpty() }
+                assertEquals(defaultTerminal, simulator.isTerminalState(state))
+                // The same position with the draw counters cleared lists every legal move.
+                val drawFree = GrandChessState(
+                    Array(GrandChessState.SIZE) { state.board[it].copyOf() },
+                    state.agentTurn,
+                    state.enPassantX,
+                    0
+                )
+                val turn = state.agentTurn.toInt()
+                val noMove = simulator.calculateLegalActions(drawFree)[turn].isEmpty()
+                assertEquals(!noMove, simulator.hasLegalMove(state))
+                val expected = when {
+                    noMove && simulator.isInCheck(state) && turn == 0 -> intArrayOf(-1, 1)
+                    noMove && simulator.isInCheck(state) -> intArrayOf(1, -1)
+                    else -> intArrayOf(0, 0)
+                }
+                assertArrayEquals(expected, simulator.calculateRewards(state))
+                if (defaultTerminal) break
+                val action = legalActions[turn].random(random)
+                state = simulator.stateTransition(state, if (turn == 0) listOf(action, null) else listOf(null, action))
+            }
+        }
+    }
 }

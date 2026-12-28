@@ -26,8 +26,7 @@ class ChessSimulator : Simulator<ChessState, ChessAction> {
     override fun numberOfPlayers(): Int = NUMBER_OF_PLAYERS
 
     override fun calculateRewards(state: ChessState): IntArray {
-        val legal = generateLegalActions(state)
-        if (legal.isEmpty()) {
+        if (!hasLegalMove(state)) {
             // No legal moves: checkmate if in check, otherwise stalemate.
             // Mate ends the game immediately; the 50-move rule does not un-mate.
             return if (isInCheck(state, state.agentTurn.toInt())) {
@@ -44,6 +43,12 @@ class ChessSimulator : Simulator<ChessState, ChessAction> {
         // Draws by the 50-move rule or threefold repetition, like any other non-mate, are neutral.
         return AdversarialRewards.neutral()
     }
+
+    /**
+     * Over when the side to move has no legal move or a draw rule holds, as the default works
+     * out from [calculateLegalActions], but stopping at the first legal move.
+     */
+    override fun isTerminalState(state: ChessState): Boolean = !hasLegalMove(state) || isDrawByRule(state)
 
     override fun calculateLegalActions(state: ChessState): List<Set<ChessAction>> {
         val legal = listOf(mutableSetOf<ChessAction>(), mutableSetOf())
@@ -70,7 +75,18 @@ class ChessSimulator : Simulator<ChessState, ChessAction> {
     /** Whether the side to move has at least one move that does not leave its king in check. */
     internal fun hasLegalMove(state: ChessState): Boolean {
         val turn = state.agentTurn.toInt()
-        return generatePseudoLegal(state, turn).any { !isInCheck(movePieces(state, it), turn) }
+        val moves = ArrayList<ChessAction>()
+        for (x in 0 until ChessState.SIZE) {
+            for (y in 0 until ChessState.SIZE) {
+                if (!state.pieceBelongsToSide(state.get(x, y), turn)) continue
+                moves.clear()
+                addPieceMoves(state, x, y, turn, moves)
+                for (m in moves) {
+                    if (!isInCheck(movePieces(state, m), turn)) return true
+                }
+            }
+        }
+        return false
     }
 
     /**
@@ -324,12 +340,13 @@ class ChessSimulator : Simulator<ChessState, ChessAction> {
                 moves.add(ChessAction(x, y, nx, ny))
             }
         }
-        // Castling
-        if (isInCheck(state, turn)) return
+        // Castling: the cheap guards (home square, rights) before the check test.
         val rank = if (turn == 0) 0 else 7
         if (x != 4 || y != rank) return
         val kingSideBit = if (turn == 0) 0b0001 else 0b0100
         val queenSideBit = if (turn == 0) 0b0010 else 0b1000
+        if (state.castlingRights and (kingSideBit or queenSideBit) == 0) return
+        if (isInCheck(state, turn)) return
         if (state.castlingRights and kingSideBit != 0) {
             if (state.get(5, rank) == ChessState.EMPTY && state.get(6, rank) == ChessState.EMPTY) {
                 if (!isSquareAttacked(state, 5, rank, 1 - turn) && !isSquareAttacked(state, 6, rank, 1 - turn)) {
@@ -351,14 +368,16 @@ class ChessSimulator : Simulator<ChessState, ChessAction> {
 
     /**
      * Plays [action] on a copy of [state], including the repetition bookkeeping in
-     * [ChessState.positionHistory].
+     * [ChessState.positionHistory]. [stateKey] is `positionKey(state)`, or null to build it here
+     * when needed; a search that plays many moves from one [state] builds it once and passes
+     * it in. It is an argument, not a cache: nothing is kept between calls.
      */
-    internal fun applyMove(state: ChessState, action: ChessAction): ChessState {
+    internal fun applyMove(state: ChessState, action: ChessAction, stateKey: String? = null): ChessState {
         val next = movePieces(state, action)
         // A pawn move or capture (clock reset) makes earlier positions unreachable: leave it empty.
         if (next.halfmoveClock != 0) {
             next.positionHistory.addAll(state.positionHistory)
-            next.positionHistory.add(positionKey(state))
+            next.positionHistory.add(stateKey ?: positionKey(state))
         }
         return next
     }
@@ -493,8 +512,10 @@ class ChessSimulator : Simulator<ChessState, ChessAction> {
             if (state.pieceBelongsToSide(p, byTurn) && ChessState.type(p) == ChessState.KING) return true
         }
         // Sliding
-        if (slidingAttack(state, x, y, byTurn, BISHOP_DIRS, setOf(ChessState.BISHOP, ChessState.QUEEN))) return true
-        if (slidingAttack(state, x, y, byTurn, ROOK_DIRS, setOf(ChessState.ROOK, ChessState.QUEEN))) return true
+        // A bishop or queen on a diagonal, a rook or queen on a line. Types are compared
+        // directly: this runs once per pseudo-legal move, so it allocates nothing.
+        if (slidingAttack(state, x, y, byTurn, BISHOP_DIRS, ChessState.BISHOP)) return true
+        if (slidingAttack(state, x, y, byTurn, ROOK_DIRS, ChessState.ROOK)) return true
         return false
     }
 
@@ -504,7 +525,7 @@ class ChessSimulator : Simulator<ChessState, ChessAction> {
         y: Int,
         byTurn: Int,
         dirs: List<Pair<Int, Int>>,
-        types: Set<Int>
+        slider: Int
     ): Boolean {
         for ((dx, dy) in dirs) {
             var nx = x + dx
@@ -512,7 +533,10 @@ class ChessSimulator : Simulator<ChessState, ChessAction> {
             while (state.isOnBoard(nx, ny)) {
                 val p = state.get(nx, ny)
                 if (p != ChessState.EMPTY) {
-                    if (state.pieceBelongsToSide(p, byTurn) && ChessState.type(p) in types) return true
+                    if (state.pieceBelongsToSide(p, byTurn)) {
+                        val t = ChessState.type(p)
+                        if (t == slider || t == ChessState.QUEEN) return true
+                    }
                     break
                 }
                 nx += dx
