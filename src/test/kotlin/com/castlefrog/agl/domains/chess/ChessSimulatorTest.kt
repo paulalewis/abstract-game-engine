@@ -607,4 +607,59 @@ class ChessSimulatorTest {
             }
         }
     }
+
+    @Test
+    fun terminalTestAndRewardsAgreeWithFullMoveGenerationDuringRandomGames() {
+        val simulator = ChessSimulator()
+        val random = kotlin.random.Random(75)
+        var terminalStates = 0
+        repeat(30) {
+            var state = simulator.initialState
+            while (true) {
+                val legalActions = simulator.calculateLegalActions(state)
+                // The Simulator default: over when no player has a legal action.
+                val defaultTerminal = legalActions.all { it.isEmpty() }
+                assertEquals(defaultTerminal, simulator.isTerminalState(state))
+                // The same position with the draw counters cleared lists every legal move.
+                val drawFree = ChessState(
+                    Array(ChessState.SIZE) { state.board[it].copyOf() },
+                    state.agentTurn,
+                    state.castlingRights,
+                    state.enPassantX,
+                    0
+                )
+                val turn = state.agentTurn.toInt()
+                val noMove = simulator.calculateLegalActions(drawFree)[turn].isEmpty()
+                val expected = when {
+                    noMove && simulator.isInCheck(state) && turn == 0 -> intArrayOf(-1, 1)
+                    noMove && simulator.isInCheck(state) -> intArrayOf(1, -1)
+                    else -> intArrayOf(0, 0)
+                }
+                assertArrayEquals(expected, simulator.calculateRewards(state))
+                if (defaultTerminal) break
+                state = simulator.stateTransition(state, actionsFor(turn, legalActions[turn].random(random)))
+            }
+            terminalStates++
+        }
+        assertEquals(30, terminalStates)
+    }
+
+    @Test
+    fun searchKeyPassedToApplyMoveGivesTheSameState() {
+        val simulator = ChessSimulator()
+        val random = kotlin.random.Random(76)
+        var state = simulator.initialState
+        repeat(150) {
+            val moves = simulator.legalMoves(state)
+            if (moves.isEmpty()) return
+            val key = simulator.positionKey(state)
+            for (move in moves) {
+                assertEquals(simulator.applyMove(state, move), simulator.applyMove(state, move, key))
+            }
+            state = simulator.applyMove(state, moves.random(random))
+        }
+    }
+
+    private fun actionsFor(turn: Int, action: ChessAction): List<ChessAction?> =
+        if (turn == 0) listOf(action, null) else listOf(null, action)
 }

@@ -95,8 +95,11 @@ class HexdameSimulator : Simulator<HexdameState, HexdameAction> {
     /** Whether a draw rule ends the game. Never true in the middle of a multi-jump. */
     private fun isDraw(state: HexdameState): Boolean {
         if (state.mustContinueFromX >= 0) return false
-        val key = state.positionKey()
-        if (state.positionHistory.count { it == key } >= REPETITIONS_FOR_DRAW - 1) return true
+        // Too short a history cannot hold a repetition, so skip building the key.
+        if (state.positionHistory.size >= REPETITIONS_FOR_DRAW - 1) {
+            val key = state.positionKey()
+            if (state.positionHistory.count { it == key } >= REPETITIONS_FOR_DRAW - 1) return true
+        }
         return state.kingMoveCount >= KING_MOVE_PLIES_FOR_DRAW
     }
 

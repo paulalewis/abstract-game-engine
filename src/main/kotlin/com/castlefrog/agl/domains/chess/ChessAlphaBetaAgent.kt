@@ -110,12 +110,13 @@ class ChessAlphaBetaAgent(
             var completedDepth = 0
             var completedScores = IntArray(0)
             var order = rootMoves
+            val rootKey = simulator.positionKey(state)
             for (depth in 1..maxDepth) {
                 if (depth > 1 && shouldNotStartAnotherDepth()) break
                 val scores = IntArray(order.size) { -INFINITY }
                 var best = -INFINITY
                 for (i in order.indices) {
-                    val child = simulator.applyMove(state, order[i])
+                    val child = simulator.applyMove(state, order[i], rootKey)
                     val lowerBound = if (best == -INFINITY) -INFINITY else best - marginCentipawns
                     val score = -negamax(child, depth - 1, -INFINITY, -lowerBound, 1)
                     if (aborted) break
@@ -176,8 +177,10 @@ class ChessAlphaBetaAgent(
             if (moves.isEmpty()) return terminalScore(state, ply)
             var a = alpha
             var best = -INFINITY
+            // Built once here rather than in applyMove for every child.
+            val key = simulator.positionKey(state)
             for (move in orderMoves(state, moves, killers.getOrNull(ply))) {
-                val score = -negamax(simulator.applyMove(state, move), depth - 1, -beta, -a, ply + 1)
+                val score = -negamax(simulator.applyMove(state, move, key), depth - 1, -beta, -a, ply + 1)
                 if (aborted) return 0
                 if (score > best) best = score
                 if (score > a) a = score
@@ -210,8 +213,11 @@ class ChessAlphaBetaAgent(
                 if (best >= beta || ply >= MAX_PLY) return best
                 if (best > a) a = best
             }
+            // Out of check every move is a capture or promotion, which resets the history, so the
+            // key is needed only when evading check.
+            val key = if (inCheck) simulator.positionKey(state) else null
             for (move in orderMoves(state, moves)) {
-                val score = -quiesce(simulator.applyMove(state, move), -beta, -a, ply + 1, qDepth + 1)
+                val score = -quiesce(simulator.applyMove(state, move, key), -beta, -a, ply + 1, qDepth + 1)
                 if (aborted) return 0
                 if (score > best) best = score
                 if (score > a) a = score

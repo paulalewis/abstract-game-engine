@@ -93,8 +93,11 @@ class DraughtsSimulator : Simulator<DraughtsState, DraughtsAction> {
     /** Whether a draw rule ends the game. Never true in the middle of a multi-jump. */
     private fun isDraw(state: DraughtsState): Boolean {
         if (state.mustContinueFromX >= 0) return false
-        val key = state.positionKey()
-        if (state.positionHistory.count { it == key } >= REPETITIONS_FOR_DRAW - 1) return true
+        // Too short a history cannot hold a repetition, so skip building the key.
+        if (state.positionHistory.size >= REPETITIONS_FOR_DRAW - 1) {
+            val key = state.positionKey()
+            if (state.positionHistory.count { it == key } >= REPETITIONS_FOR_DRAW - 1) return true
+        }
         if (state.kingMoveCount >= KING_MOVE_PLIES_FOR_DRAW) return true
         return when (state.endgameGroup) {
             DraughtsState.ENDGAME_SIXTEEN -> state.endgameMoveCount >= ENDGAME_SIXTEEN_PLIES_FOR_DRAW
