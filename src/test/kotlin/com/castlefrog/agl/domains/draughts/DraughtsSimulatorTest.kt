@@ -186,14 +186,12 @@ class DraughtsSimulatorTest {
         val state = emptyBoard()
         state.set(0, 2, DraughtsState.WHITE_KING)
         state.set(2, 4, DraughtsState.BLACK_MAN)
-        state.set(5, 7, DraughtsState.BLACK_MAN)
+        state.set(5, 3, DraughtsState.BLACK_MAN)
         state.agentTurn = DraughtsState.TURN_WHITE
         val legal = simulator.calculateLegalActions(state)[0]
-        // Landing on (3,5) or (4,6) can continue over (5,7); (6,8) and (7,9) cannot.
-        assertTrue(legal.contains(DraughtsAction(0, 2, 3, 5)))
-        assertTrue(legal.contains(DraughtsAction(0, 2, 4, 6)))
-        assertFalse(legal.contains(DraughtsAction(0, 2, 6, 8)))
-        assertFalse(legal.contains(DraughtsAction(0, 2, 7, 9)))
+        // The king may land on (3,5) to (7,9) after taking (2,4), but only from (3,5)
+        // can it go on to take (5,3), so that is the only legal landing.
+        assertEquals(setOf(DraughtsAction(0, 2, 3, 5)), legal)
     }
 
     @Test

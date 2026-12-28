@@ -14,6 +14,7 @@ import kotlin.random.Random
  * - [Simulator.stateTransition] never mutates its input
  * - [State.copy] is a deep copy sufficient for isolation
  * - [Simulator.isLegalAction] agrees with [Simulator.calculateLegalActions]
+ * - [Simulator.isTerminalState] agrees with "no player has a legal action"
  * - equal states have equal hash codes
  */
 object SimulatorContract {
@@ -95,6 +96,9 @@ object SimulatorContract {
      * action passes, and a sample of illegal actions fails. Illegal candidates are
      * actions legal for some player somewhere in the playouts but not for this player
      * in this state (occupied points, moves out of turn, moves after the game ends).
+     * On the same states, [Simulator.isTerminalState] must be true exactly when no player
+     * has a legal action, since [MctsAgent][com.castlefrog.agl.agents.MctsAgent] relies on
+     * the two agreeing and some domains override it.
      */
     fun <S : State<S>, A : Action> assertIsLegalActionAgreesWithLegalActions(
         simulator: Simulator<S, A>,
@@ -121,6 +125,11 @@ object SimulatorContract {
         }
         for (state in states) {
             val legalActions = simulator.calculateLegalActions(state)
+            assertEquals(
+                "isTerminalState must be true exactly when no player has a legal action, from state $state",
+                legalActions.all { it.isEmpty() },
+                simulator.isTerminalState(state)
+            )
             for (playerId in 0 until simulator.numberOfPlayers()) {
                 val legal = legalActions[playerId]
                 for (action in legal) {
@@ -188,8 +197,8 @@ object SimulatorContract {
     }
 
     /**
-     * Runs transition non-mutation, deep-copy isolation, [Simulator.isLegalAction]
-     * agreement, and hash-code consistency for a domain fixture.
+     * Runs transition non-mutation, deep-copy isolation, [Simulator.isLegalAction] and
+     * [Simulator.isTerminalState] agreement, and hash-code consistency for a domain fixture.
      */
     fun <S : State<S>, A : Action> assertDomainContracts(
         simulator: Simulator<S, A>,
