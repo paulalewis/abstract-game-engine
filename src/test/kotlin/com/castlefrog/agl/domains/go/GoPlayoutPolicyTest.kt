@@ -208,12 +208,12 @@ class GoPlayoutPolicyTest {
         state.recordCurrentColoring()
         val afterTake = simulator.stateTransition(state, listOf(GoAction.place(2, 1), null))
         val retake = 1 * 4 + 1
-        assertFalse(GoBoard(afterTake, simulator).isLegal(retake))
+        assertFalse(GoBoard(afterTake, simulator.rules).isLegal(retake))
         assertAgreesWithSimulator(simulator, afterTake)
     }
 
     @Test
-    fun aGroupWithNoLibertyFallsBackToTheSimulator() {
+    fun aGroupWithNoLibertyIsClearedByTheTrialBoard() {
         // Not reachable in play: the white stone at (0,0) has no liberty. Black at (2,0)
         // leaves black's group no liberty, but the simulator first clears the dead white
         // stone, which gives it one, so the move is legal even under Chinese rules.
@@ -226,7 +226,7 @@ class GoPlayoutPolicyTest {
         )
         val simulator = GoSimulator(boardSize = 5, rules = GoRules.CHINESE)
         assertTrue(simulator.isLegalAction(state, 0, GoAction.place(2, 0)))
-        assertTrue(GoBoard(state, simulator).isLegal(2 * 5 + 0))
+        assertTrue(GoBoard(state, simulator.rules).isLegal(2 * 5 + 0))
         for (rules in GoRules.entries) {
             assertAgreesWithSimulator(GoSimulator(boardSize = 5, rules = rules), state)
         }
@@ -397,16 +397,24 @@ class GoPlayoutPolicyTest {
     private fun evaluate(state: GoState, komi: Double): DoubleArray =
         GoAreaEvaluator.evaluate(state, GoSimulator(boardSize = state.boardSize, komi = komi), 75, true)!!
 
-    /** Asserts [GoBoard.isLegal] matches the simulator's legal set at every point of [state]. */
+    /**
+     * Asserts [GoBoard.isLegal] matches the simulator's legal set, and the trial-board
+     * oracle [GoTrialBoardRules], at every point of [state].
+     */
     private fun assertAgreesWithSimulator(simulator: GoSimulator, state: GoState) {
         if (state.consecutivePasses >= 2) return
         val legal = simulator.calculateLegalActions(state)[state.agentTurn.toInt()]
-        val board = GoBoard(state, simulator)
+        val board = GoBoard(state, simulator.rules)
         for (x in 0 until state.boardSize) {
             for (y in 0 until state.boardSize) {
                 assertEquals(
                     "(${simulator.rules}) $x,$y\n$state",
                     GoAction.place(x, y) in legal,
+                    board.isLegal(x * state.boardSize + y)
+                )
+                assertEquals(
+                    "(${simulator.rules}) oracle $x,$y\n$state",
+                    GoTrialBoardRules.isLegal(state, simulator.rules, x, y),
                     board.isLegal(x * state.boardSize + y)
                 )
             }

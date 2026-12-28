@@ -94,11 +94,10 @@ class GoSimulator(
         }
         val turn = state.agentTurn.toInt()
         legal[turn].add(GoAction.pass())
-        val stone = if (turn == 0) GoState.LOCATION_BLACK else GoState.LOCATION_WHITE
+        val board = GoBoard(state, rules)
         for (x in 0 until state.boardSize) {
             for (y in 0 until state.boardSize) {
-                if (state.get(x, y) != GoState.LOCATION_EMPTY) continue
-                if (isLegalPlacement(state, x, y, stone)) {
+                if (board.isLegal(x * state.boardSize + y)) {
                     legal[turn].add(GoAction.place(x, y))
                 }
             }
@@ -107,90 +106,71 @@ class GoSimulator(
     }
 
     /**
-     * Checks [action] alone: one trial board and one superko scan for a placement,
-     * instead of one per empty point as in [calculateLegalActions].
+     * Checks [action] alone: one map of the position's groups and a superko check by
+     * hash, instead of every empty point as in [calculateLegalActions].
      */
     override fun isLegalAction(state: GoState, agentTurn: Int, action: GoAction): Boolean {
+        if (!isLegalShape(state, agentTurn, action)) {
+            return false
+        }
+        return action.isPass || GoBoard(state, rules).isLegal(action.x * state.boardSize + action.y)
+    }
+
+    /** Everything [isLegalAction] checks except the placement rules and superko. */
+    private fun isLegalShape(state: GoState, agentTurn: Int, action: GoAction): Boolean {
         if (state.consecutivePasses >= 2 || agentTurn != state.agentTurn.toInt()) {
             return false
         }
         if (action.isPass) {
             return action == GoAction.pass()
         }
-        if (!state.isOnBoard(action.x, action.y) || state.get(action.x, action.y) != GoState.LOCATION_EMPTY) {
-            return false
-        }
-        val stone = if (agentTurn == 0) GoState.LOCATION_BLACK else GoState.LOCATION_WHITE
-        return isLegalPlacement(state, action.x, action.y, stone)
-    }
-
-    override fun stateTransition(state: GoState, actions: List<GoAction?>): GoState {
-        val agentTurn = state.agentTurn.toInt()
-        val action = requireLegalAction(actions, agentTurn, state) { isLegalAction(state, agentTurn, it) }
-        val next = state.copy()
-        if (action.isPass) {
-            next.consecutivePasses += 1
-            next.agentTurn = nextPlayerTurnSequential(agentTurn, NUMBER_OF_PLAYERS).toByte()
-            return next
-        }
-        next.consecutivePasses = 0
-        next.recordCurrentColoring()
-        val stone = if (agentTurn == 0) GoState.LOCATION_BLACK else GoState.LOCATION_WHITE
-        val captured = applyPlacement(next, action.x, action.y, stone)
-        if (agentTurn == 0) {
-            next.capturedByBlack += captured
-        } else {
-            next.capturedByWhite += captured
-        }
-        next.positionHistory.add(next.boardSnapshot())
-        next.agentTurn = nextPlayerTurnSequential(agentTurn, NUMBER_OF_PLAYERS).toByte()
-        return next
+        return state.isOnBoard(action.x, action.y) && state.get(action.x, action.y) == GoState.LOCATION_EMPTY
     }
 
     /**
-     * Place [stone] at ([x], [y]), clear opponent stones that do not reach empty,
-     * then clear own stones that do not reach empty. Returns opponent stones removed.
+     * A pass is legal whenever the game is on, so the game is over exactly when the
+     * last two turns were passes.
      */
-    private fun applyPlacement(state: GoState, x: Int, y: Int, stone: Byte): Int {
-        state.set(x, y, stone)
-        val opponent = if (stone == GoState.LOCATION_BLACK) GoState.LOCATION_WHITE else GoState.LOCATION_BLACK
-        val captured = clearColor(state, opponent)
-        clearColor(state, stone)
-        return captured
-    }
+    override fun isTerminalState(state: GoState): Boolean = state.consecutivePasses >= 2
 
-    private fun clearColor(state: GoState, color: Byte): Int {
-        val toRemove = ArrayList<Pair<Int, Int>>()
-        val visited = Array(state.boardSize) { BooleanArray(state.boardSize) }
-        for (x in 0 until state.boardSize) {
-            for (y in 0 until state.boardSize) {
-                if (state.get(x, y) != color || visited[x][y]) continue
-                val group = collectGroup(state, x, y)
-                for ((gx, gy) in group) {
-                    visited[gx][gy] = true
-                }
-                if (liberties(state, group).isEmpty()) {
-                    toRemove.addAll(group)
-                }
+    /** Validates and plays the move in one pass: the board built to check it becomes the next board. */
+    override fun stateTransition(state: GoState, actions: List<GoAction?>): GoState {
+        val agentTurn = state.agentTurn.toInt()
+        var placement: GoBoard.Placement? = null
+        val action = requireLegalAction(actions, agentTurn, state) {
+            if (!isLegalShape(state, agentTurn, it)) {
+                false
+            } else if (it.isPass) {
+                true
+            } else {
+                placement = GoBoard(state, rules).play(it.x * state.boardSize + it.y)
+                placement != null
             }
         }
-        for ((gx, gy) in toRemove) {
-            state.set(gx, gy, GoState.LOCATION_EMPTY)
+        val nextTurn = nextPlayerTurnSequential(agentTurn, NUMBER_OF_PLAYERS).toByte()
+        if (action.isPass) {
+            val next = state.copy()
+            next.consecutivePasses += 1
+            next.agentTurn = nextTurn
+            return next
         }
-        return toRemove.size
-    }
-
-    private fun isLegalPlacement(state: GoState, x: Int, y: Int, stone: Byte): Boolean {
-        val trial = GoState(
-            boardSize = state.boardSize,
-            board = Array(state.boardSize) { state.board[it].copyOf() }
+        val played = checkNotNull(placement)
+        val n = state.boardSize
+        val next = GoState(
+            boardSize = n,
+            board = Array(n) { x -> played.cells.copyOfRange(x * n, x * n + n) },
+            agentTurn = nextTurn,
+            consecutivePasses = 0,
+            capturedByBlack = state.capturedByBlack + if (agentTurn == 0) played.captured else 0,
+            capturedByWhite = state.capturedByWhite + if (agentTurn == 0) 0 else played.captured,
+            positionHistory = state.positionHistory
         )
-        applyPlacement(trial, x, y, stone)
-        // Own stones with no liberties are cleared last, so a self-capture leaves (x, y) empty.
-        if (rules == GoRules.CHINESE && trial.get(x, y) == GoState.LOCATION_EMPTY) {
-            return false
+        if (played.currentUnrecorded) {
+            next.appendColoring(state.boardSnapshot())
         }
-        return !state.coloringHasOccurred(trial.boardSnapshot())
+        // The placement's board is not used again, so the snapshot can keep it.
+        next.appendColoring(GoBoardSnapshot.wrap(played.cells, n))
+        return next
     }
 
     private fun floodEmpty(
@@ -230,43 +210,5 @@ class GoSimulator(
         private const val MAX_BOARD_SIZE = 19
         private const val DEFAULT_KOMI = 7.0
         private val ORTHO = listOf(0 to 1, 0 to -1, 1 to 0, -1 to 0)
-
-        internal fun collectGroup(state: GoState, x: Int, y: Int): List<Pair<Int, Int>> {
-            val color = state.get(x, y)
-            if (color == GoState.LOCATION_EMPTY) return emptyList()
-            val group = ArrayList<Pair<Int, Int>>()
-            val visited = Array(state.boardSize) { BooleanArray(state.boardSize) }
-            val stack = ArrayDeque<Pair<Int, Int>>()
-            stack.add(x to y)
-            visited[x][y] = true
-            while (stack.isNotEmpty()) {
-                val (cx, cy) = stack.removeFirst()
-                group.add(cx to cy)
-                for ((dx, dy) in ORTHO) {
-                    val nx = cx + dx
-                    val ny = cy + dy
-                    if (!state.isOnBoard(nx, ny) || visited[nx][ny]) continue
-                    if (state.get(nx, ny) == color) {
-                        visited[nx][ny] = true
-                        stack.add(nx to ny)
-                    }
-                }
-            }
-            return group
-        }
-
-        internal fun liberties(state: GoState, group: List<Pair<Int, Int>>): Set<Pair<Int, Int>> {
-            val libs = HashSet<Pair<Int, Int>>()
-            for ((x, y) in group) {
-                for ((dx, dy) in ORTHO) {
-                    val nx = x + dx
-                    val ny = y + dy
-                    if (state.isOnBoard(nx, ny) && state.get(nx, ny) == GoState.LOCATION_EMPTY) {
-                        libs.add(nx to ny)
-                    }
-                }
-            }
-            return libs
-        }
     }
 }
