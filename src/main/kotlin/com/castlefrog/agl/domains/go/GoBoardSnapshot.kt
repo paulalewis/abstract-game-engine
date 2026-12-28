@@ -51,7 +51,7 @@ class GoBoardSnapshot private constructor(private val cells: ByteArray, val boar
 
         /**
          * A snapshot of a copy of [cells], laid out as [toByteArray] returns them. The
-         * length must be a square of a board size from 1 to 19.
+         * length must be the square of a board size of at least 1.
          */
         fun of(cells: ByteArray): GoBoardSnapshot {
             val size = boardSizeOf(cells.size)
@@ -67,21 +67,24 @@ class GoBoardSnapshot private constructor(private val cells: ByteArray, val boar
         internal fun wrap(cells: ByteArray, boardSize: Int): GoBoardSnapshot = GoBoardSnapshot(cells, boardSize)
 
         private fun boardSizeOf(length: Int): Int {
-            for (size in 1..MAX_POINTS_SIDE) {
-                if (size * size == length) return size
+            val size = Math.sqrt(length.toDouble()).toInt()
+            for (candidate in maxOf(1, size - 1)..size + 1) {
+                if (candidate * candidate == length) return candidate
             }
-            throw IllegalArgumentException("Not a square board of side 1 to $MAX_POINTS_SIDE: $length cells")
+            throw IllegalArgumentException("Not a square board of side 1 or more: $length cells")
         }
 
-        private const val MAX_POINTS_SIDE = 19
-
-        /** Random keys for each point and stone color, fixed so hashes are the same every run. */
-        private val ZOBRIST_KEYS: LongArray = kotlin.random.Random(0x60B0A2D).let { random ->
-            LongArray(MAX_POINTS_SIDE * MAX_POINTS_SIDE * 2) { random.nextLong() }
+        /**
+         * The key of a stone of [color] on point [p]: a fixed 64-bit mix (SplitMix64's
+         * finalizer) of the point and color. It needs no table, so it works for any board
+         * size a [GoState] can have and any cell value, and gives the same hashes every run.
+         */
+        internal fun zobristKey(p: Int, color: Byte): Long {
+            var z = (p.toLong() shl 8 or (color.toLong() and 0xFF)) * -0x61c8864680b583ebL
+            z = (z xor (z ushr 30)) * -0x40a7b892e31b1a47L
+            z = (z xor (z ushr 27)) * -0x6b2fb644ecceee15L
+            return z xor (z ushr 31)
         }
-
-        /** The key of a [GoState.LOCATION_BLACK] or [GoState.LOCATION_WHITE] stone on point [p]. */
-        internal fun zobristKey(p: Int, color: Byte): Long = ZOBRIST_KEYS[p * 2 + color - 1]
 
         internal fun zobristOf(cells: ByteArray): Long {
             var h = 0L

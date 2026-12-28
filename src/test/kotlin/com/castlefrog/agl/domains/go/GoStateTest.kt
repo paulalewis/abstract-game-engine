@@ -5,6 +5,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GoStateTest {
@@ -94,5 +95,19 @@ class GoStateTest {
     fun snapshotRejectsBadCells() {
         assertThrows(IllegalArgumentException::class.java) { GoBoardSnapshot.of(ByteArray(10)) }
         assertThrows(IllegalArgumentException::class.java) { GoBoardSnapshot.of(byteArrayOf(0, 0, 0, 3)) }
+    }
+
+    /** States can be built by hand at any size, so snapshots and hashes must not assume 19×19. */
+    @Test
+    fun snapshotsWorkOnBoardsLargerThanNineteen() {
+        val state = GoState(boardSize = 25)
+        state.set(24, 24, GoState.LOCATION_BLACK)
+        state.set(0, 24, GoState.LOCATION_WHITE)
+        val snapshot = state.boardSnapshot()
+        assertEquals(25, snapshot.boardSize)
+        assertEquals(GoState.LOCATION_BLACK, snapshot.get(24, 24))
+        assertEquals(snapshot, GoBoardSnapshot.of(snapshot.toByteArray()))
+        state.recordCurrentColoring()
+        assertTrue(state.coloringHasOccurred(snapshot))
     }
 }
