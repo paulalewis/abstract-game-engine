@@ -19,115 +19,123 @@ class HavannahSimulator(
     private val size = 2 * base - 1
     private val actions: Array<Array<HavannahAction>> = HavannahAction.generateActions(size)
 
-    private val corners: Array<IntArray>
-        get() = arrayOf(
-            intArrayOf(0, 0), intArrayOf(0, base - 1), intArrayOf(base - 1, 0),
-            intArrayOf(base - 1, size - 1), intArrayOf(size - 1, base - 1), intArrayOf(size - 1, size - 1)
-        )
+    /** Number of cells in the square array behind the hexagon; cell (x, y) has index x * size + y. */
+    private val cellCount = size * size
 
-    private val sides: Array<Array<IntArray>>
-        get() {
-            val sides = Array(6) { Array(base - 2) { IntArray(2) } }
-            for (i in 0..base - 3) {
-                sides[0][i][0] = 0
-                sides[0][i][1] = i + 1
-                sides[1][i][0] = i + 1
-                sides[1][i][1] = 0
-                sides[2][i][0] = i + 1
-                sides[2][i][1] = base + i
-                sides[3][i][0] = base + i
-                sides[3][i][1] = size - 1
-                sides[4][i][0] = size - 1
-                sides[4][i][1] = base + i
-                sides[5][i][0] = base + i
-                sides[5][i][1] = i + 1
+    /** True for each cell index that is a cell of the hexagon. */
+    private val onBoard = BooleanArray(cellCount)
+
+    /** On-board cell indices in the order the win check scans them: y outer, x inner. */
+    private val boardCells: IntArray
+
+    /** Per cell, bit k (0..5) for corner k and bit 6 + k for side k; 0 for inner cells. */
+    private val edgeMask = IntArray(cellCount)
+
+    /** Per cell, its on-board neighbours at [cell * 6] onward; [neighbourCount] says how many. */
+    private val neighbours = IntArray(cellCount * 6)
+    private val neighbourCount = IntArray(cellCount)
+
+    init {
+        for (x in 0 until size) {
+            for (y in 0 until size) {
+                onBoard[x * size + y] = isOnBoard(x, y)
             }
-            return sides
         }
+        val cells = ArrayList<Int>()
+        for (y in 0 until size) {
+            for (x in 0 until size) {
+                if (onBoard[x * size + y]) {
+                    cells.add(x * size + y)
+                }
+            }
+        }
+        boardCells = cells.toIntArray()
+
+        val corners = arrayOf(
+            0 to 0, 0 to base - 1, base - 1 to 0,
+            base - 1 to size - 1, size - 1 to base - 1, size - 1 to size - 1
+        )
+        for ((k, corner) in corners.withIndex()) {
+            edgeMask[corner.first * size + corner.second] = 1 shl k
+        }
+        for (i in 0..base - 3) {
+            val sides = arrayOf(
+                0 to i + 1, i + 1 to 0, i + 1 to base + i,
+                base + i to size - 1, size - 1 to base + i, base + i to i + 1
+            )
+            for ((k, side) in sides.withIndex()) {
+                edgeMask[side.first * size + side.second] = 1 shl (k + 6)
+            }
+        }
+
+        for (cell in boardCells) {
+            val x = cell / size
+            val y = cell % size
+            for ((dx, dy) in NEIGHBOUR_OFFSETS) {
+                val xi = x + dx
+                val yi = y + dy
+                if (isOnBoard(xi, yi)) {
+                    neighbours[cell * 6 + neighbourCount[cell]] = xi * size + yi
+                    neighbourCount[cell] += 1
+                }
+            }
+        }
+    }
 
     override val initialState: HavannahState
         get() = HavannahState(base, Array(2 * base - 1) { ByteArray(2 * base - 1) }, HavannahState.TURN_BLACK)
 
     override fun calculateRewards(state: HavannahState): IntArray {
-        val visited = Array(size) { BooleanArray(size) }
-        for (y in 0 until size) {
-            for (x in 0 until size) {
-                // Checks: non empty location - hasn't been visited
-                if (!state.isLocationEmpty(x, y) && !visited[x][y]) {
-                    var result = dfsCornersSides(x, y, state, visited, corners, sides, actions)
-                    // count corners
-                    var nCorners = 0
-                    for (k in 0..5) {
-                        if (result % 2 == 1) {
-                            nCorners += 1
-                        }
-                        result = result shr 1
-                    }
-                    // count sides
-                    var nSides = 0
-                    for (k in 0..5) {
-                        if (result % 2 == 1) {
-                            nSides += 1
-                        }
-                        result = result shr 1
-                    }
-                    if (nCorners >= 2 || nSides >= 3) {
-                        return if (state.locations[x][y] == HavannahState.LOCATION_BLACK) {
-                            AdversarialRewards.firstPlayerWins()
-                        } else {
-                            AdversarialRewards.secondPlayerWins()
-                        }
+        // Scratch memory is local to the call so one simulator can be shared across threads.
+        val board = ByteArray(cellCount)
+        for (x in 0 until size) {
+            val column = state.locations[x]
+            for (y in 0 until size) {
+                if (onBoard[x * size + y]) {
+                    board[x * size + y] = column[y]
+                }
+            }
+        }
+        val visited = BooleanArray(cellCount)
+        val stack = IntArray(cellCount)
+
+        // A group of one colour touching two corners is a bridge, three sides a fork.
+        for (cell in boardCells) {
+            val stone = board[cell]
+            if (stone != HavannahState.LOCATION_EMPTY && !visited[cell]) {
+                val mask = floodEdgeMask(cell, board, visited, stack, stone, matchStone = true)
+                if (Integer.bitCount(mask and CORNER_BITS) >= 2 || Integer.bitCount(mask shr 6) >= 3) {
+                    return if (stone == HavannahState.LOCATION_BLACK) {
+                        AdversarialRewards.firstPlayerWins()
+                    } else {
+                        AdversarialRewards.secondPlayerWins()
                     }
                 }
             }
         }
 
-        val otherState = state.copy()
-        for (y in otherState.locations.indices) {
-            val xMin = if (y >= state.base) y - state.base + 1 else 0
-            val xMax = if (y >= state.base) size else state.base + y
-            for (x in xMin until xMax) {
-                if (otherState.isLocationEmpty(
-                        x,
-                        y
-                    ) || otherState.locations[x][y] == (otherState.agentTurn + 1).toByte()
-                ) {
-                    otherState.locations[x][y] = HavannahState.LOCATION_BLACK
-                } else {
-                    otherState.locations[x][y] = HavannahState.LOCATION_EMPTY
-                }
-            }
+        val moverStone = (nextPlayerTurnSequential(state.agentTurn.toInt(), NUMBER_OF_PLAYERS) + 1).toByte()
+        val moverWins = if (moverStone == HavannahState.LOCATION_BLACK) {
+            AdversarialRewards.firstPlayerWins()
+        } else {
+            AdversarialRewards.secondPlayerWins()
         }
 
-        val visited2 = Array(size) { BooleanArray(size) }
-        for (y in 0 until size) {
-            for (x in 0 until size) {
-                if (!otherState.isLocationEmpty(x, y) && !visited2[x][y]) {
-                    if (dfsCornersSides(x, y, otherState, visited2, corners, sides, actions) == 0) {
-                        return if (otherState.agentTurn == HavannahState.TURN_BLACK) {
-                            AdversarialRewards.secondPlayerWins()
-                        } else {
-                            AdversarialRewards.firstPlayerWins()
-                        }
-                    }
+        // A ring: an area of cells that are not the mover's stones, touching no corner or side.
+        visited.fill(false)
+        for (cell in boardCells) {
+            if (board[cell] != moverStone && !visited[cell]) {
+                if (floodEdgeMask(cell, board, visited, stack, moverStone, matchStone = false) == 0) {
+                    return moverWins
                 }
             }
         }
 
         // The check above misses a ring whose enclosed cells all hold the mover's stones. Every
         // such cell has six neighbours holding the mover's stones, and those six form a ring.
-        val moverStone = (nextPlayerTurnSequential(state.agentTurn.toInt(), NUMBER_OF_PLAYERS) + 1).toByte()
-        for (y in 0 until size) {
-            val xMin = if (y >= state.base) y - state.base + 1 else 0
-            val xMax = if (y >= state.base) size else state.base + y
-            for (x in xMin until xMax) {
-                if (isSurroundedBy(x, y, moverStone, state)) {
-                    return if (moverStone == HavannahState.LOCATION_BLACK) {
-                        AdversarialRewards.firstPlayerWins()
-                    } else {
-                        AdversarialRewards.secondPlayerWins()
-                    }
-                }
+        for (cell in boardCells) {
+            if (isSurroundedBy(cell, moverStone, board)) {
+                return moverWins
             }
         }
         return AdversarialRewards.neutral()
@@ -168,7 +176,7 @@ class HavannahSimulator(
         }
         val x = action.x.toInt()
         val y = action.y.toInt()
-        if (!isOnBoard(x, y, state)) {
+        if (!isOnBoard(x, y)) {
             return false
         }
         if (!state.isLocationEmpty(x, y) && !isSwapAllowed(state)) {
@@ -189,13 +197,11 @@ class HavannahSimulator(
     override fun numberOfPlayers(): Int = NUMBER_OF_PLAYERS
 
     /** True if ([x], [y]) is a cell of the hexagon, the cells [calculateLegalActions] scans. */
-    private fun isOnBoard(x: Int, y: Int, state: HavannahState): Boolean {
-        if (y !in 0 until size) {
+    private fun isOnBoard(x: Int, y: Int): Boolean {
+        if (x !in 0 until size || y !in 0 until size) {
             return false
         }
-        val xMin = if (y >= state.base) y - state.base + 1 else 0
-        val xMax = if (y >= state.base) size else state.base + y
-        return x in xMin until xMax
+        return if (y < base) x < base + y else x > y - base
     }
 
     /**
@@ -222,85 +228,61 @@ class HavannahSimulator(
         return count == 1
     }
 
+    /**
+     * Flood-fills from [start] over cells that hold [stone] if [matchStone], or that do not if not,
+     * marking them in [visited]; returns the OR of their edge masks. [stack] is scratch space.
+     */
+    private fun floodEdgeMask(
+        start: Int,
+        board: ByteArray,
+        visited: BooleanArray,
+        stack: IntArray,
+        stone: Byte,
+        matchStone: Boolean
+    ): Int {
+        var mask = 0
+        var top = 0
+        stack[top++] = start
+        visited[start] = true
+        while (top > 0) {
+            val cell = stack[--top]
+            mask = mask or edgeMask[cell]
+            val first = cell * 6
+            for (n in first until first + neighbourCount[cell]) {
+                val next = neighbours[n]
+                if (!visited[next] && (board[next] == stone) == matchStone) {
+                    visited[next] = true
+                    stack[top++] = next
+                }
+            }
+        }
+        return mask
+    }
+
+    /** True if [cell] has six on-board neighbours and all hold [stone]. */
+    private fun isSurroundedBy(cell: Int, stone: Byte, board: ByteArray): Boolean {
+        if (neighbourCount[cell] != 6) {
+            return false
+        }
+        val first = cell * 6
+        for (n in first until first + 6) {
+            if (board[neighbours[n]] != stone) {
+                return false
+            }
+        }
+        return true
+    }
+
     companion object {
         private const val NUMBER_OF_PLAYERS = 2
         private const val MIN_BASE = 2
         /** Largest base whose coordinates (0 until 2 * base - 1) fit in [HavannahAction]'s signed bytes. */
         private const val MAX_BASE = (Byte.MAX_VALUE + 2) / 2
 
-        private fun dfsCornersSides(
-            x0: Int,
-            y0: Int,
-            state: HavannahState,
-            visited: Array<BooleanArray>,
-            corners: Array<IntArray>,
-            sides: Array<Array<IntArray>>,
-            actions: Array<Array<HavannahAction>>
-        ): Int {
-            val size = 2 * state.base - 1
-            var value = 0
-            val stack = ArrayDeque<HavannahAction>()
-            stack.addFirst(actions[x0][y0])
-            visited[x0][y0] = true
-            while (!stack.isEmpty()) {
-                val v = stack.removeFirst()
-                val x = v.x.toInt()
-                val y = v.y.toInt()
-                value = value or (getCornerMask(x, y, corners) or getSideMask(x, y, sides))
-                for (i in -1..1) {
-                    for (j in -1..1) {
-                        val xi = x + i
-                        val yi = y + j
-                        if (i + j != 0 && xi >= 0 && yi >= 0 &&
-                            xi < size && yi < size &&
-                            (yi < state.base && xi < state.base + yi || yi >= state.base && xi > yi - state.base)
-                        ) {
-                            if (!visited[xi][yi] && state.locations[xi][yi] == state.locations[x][y]) {
-                                stack.addFirst(actions[xi][yi])
-                                visited[xi][yi] = true
-                            }
-                        }
-                    }
-                }
-            }
-            return value
-        }
+        /** Corner bits of an edge mask. */
+        private const val CORNER_BITS = 0x3F
 
-        /** True if all six neighbours of (x, y) are on the board and hold [stone]. */
-        private fun isSurroundedBy(x: Int, y: Int, stone: Byte, state: HavannahState): Boolean {
-            val size = 2 * state.base - 1
-            for (i in -1..1) {
-                for (j in -1..1) {
-                    if (i + j != 0) {
-                        val xi = x + i
-                        val yi = y + j
-                        val onBoard = xi >= 0 && yi >= 0 && xi < size && yi < size &&
-                            (yi < state.base && xi < state.base + yi || yi >= state.base && xi > yi - state.base)
-                        if (!onBoard || state.locations[xi][yi] != stone) {
-                            return false
-                        }
-                    }
-                }
-            }
-            return true
-        }
-
-        private fun getCornerMask(x: Int, y: Int, corners: Array<IntArray>): Int {
-            return (corners.indices)
-                .firstOrNull { corners[it][0] == x && corners[it][1] == y }
-                ?.let { 1 shl it }
-                ?: 0
-        }
-
-        private fun getSideMask(x: Int, y: Int, sides: Array<Array<IntArray>>): Int {
-            for (i in sides.indices) {
-                for (j in sides[i].indices) {
-                    if (sides[i][j][0] == x && sides[i][j][1] == y) {
-                        return 1 shl i + 6
-                    }
-                }
-            }
-            return 0
-        }
+        /** (dx, dy) of the six neighbours of a cell. */
+        private val NEIGHBOUR_OFFSETS = arrayOf(-1 to -1, -1 to 0, 0 to -1, 0 to 1, 1 to 0, 1 to 1)
     }
 }
