@@ -3,6 +3,8 @@ package com.castlefrog.agl.domains.go
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class GoStateTest {
@@ -39,12 +41,58 @@ class GoStateTest {
     }
 
     @Test
-    fun copyIsolatesPositionHistory() {
+    fun copySharesTheImmutablePositionHistory() {
         val state = GoState(boardSize = 3)
         state.recordCurrentColoring()
         val copy = state.copy()
         assertEquals(state, copy)
-        copy.positionHistory[0][0] = GoState.LOCATION_BLACK
-        assertNotEquals(state.positionHistory[0][0], copy.positionHistory[0][0])
+        assertSame(state.positionHistory, copy.positionHistory)
+        copy.set(0, 0, GoState.LOCATION_BLACK)
+        copy.recordCurrentColoring()
+        assertEquals(1, state.positionHistory.size)
+        assertEquals(2, copy.positionHistory.size)
+        assertEquals(GoState.LOCATION_EMPTY, state.positionHistory[0].get(0, 0))
+    }
+
+    @Test
+    @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN", "UNCHECKED_CAST")
+    fun positionHistoryCannotBeChangedThroughTheList() {
+        val state = GoState(boardSize = 3)
+        state.recordCurrentColoring()
+        assertThrows(ClassCastException::class.java) { state.positionHistory as MutableList<GoBoardSnapshot> }
+        val fromJava = state.positionHistory as java.util.List<GoBoardSnapshot>
+        assertThrows(UnsupportedOperationException::class.java) { fromJava.add(state.boardSnapshot()) }
+        assertThrows(UnsupportedOperationException::class.java) { fromJava.clear() }
+        assertEquals(1, state.positionHistory.size)
+    }
+
+    @Test
+    fun constructorCopiesTheGivenHistory() {
+        val given = mutableListOf(GoState(boardSize = 3).boardSnapshot())
+        val state = GoState(boardSize = 3, positionHistory = given)
+        given.clear()
+        assertEquals(1, state.positionHistory.size)
+    }
+
+    @Test
+    fun snapshotIsAValueThatCallersCannotChange() {
+        val state = GoState(boardSize = 3)
+        state.set(2, 1, GoState.LOCATION_WHITE)
+        val snapshot = state.boardSnapshot()
+        state.set(2, 1, GoState.LOCATION_BLACK)
+        assertEquals(GoState.LOCATION_WHITE, snapshot.get(2, 1))
+        val bytes = snapshot.toByteArray()
+        assertEquals(GoState.LOCATION_WHITE, bytes[2 * 3 + 1])
+        bytes[0] = GoState.LOCATION_BLACK
+        assertEquals(GoState.LOCATION_EMPTY, snapshot.get(0, 0))
+        assertEquals(snapshot, GoBoardSnapshot.of(snapshot.toByteArray()))
+        assertEquals(snapshot.hashCode(), GoBoardSnapshot.of(snapshot.toByteArray()).hashCode())
+        assertNotEquals(snapshot, state.boardSnapshot())
+    }
+
+    @Test
+    fun snapshotRejectsBadCells() {
+        assertThrows(IllegalArgumentException::class.java) { GoBoardSnapshot.of(ByteArray(10)) }
+        assertThrows(IllegalArgumentException::class.java) { GoBoardSnapshot.of(byteArrayOf(0, 0, 0, 3)) }
     }
 }

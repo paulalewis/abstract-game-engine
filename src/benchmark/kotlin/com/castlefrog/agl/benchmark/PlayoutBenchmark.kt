@@ -95,6 +95,11 @@ fun cases(): List<BenchmarkCase<*, *>> = listOf(
     BenchmarkCase("havannah8", HavannahSimulator(base = 8), games = 500),
     BenchmarkCase("havannah10", HavannahSimulator(base = 10), games = 200),
     BenchmarkCase(
+        "go9", GoSimulator(boardSize = 9, komi = 7.0, rules = GoRules.CHINESE), games = 100,
+        moveCap = GoPlayoutPolicy.moveCap(9), policy = ::goSelect,
+        playoutPolicy = GoPlayoutPolicy(), evaluator = GoAreaEvaluator
+    ),
+    BenchmarkCase(
         "go13", GoSimulator(boardSize = 13, komi = 6.5, rules = GoRules.CHINESE), games = 20,
         moveCap = GoPlayoutPolicy.moveCap(13), policy = ::goSelect,
         playoutPolicy = GoPlayoutPolicy(), evaluator = GoAreaEvaluator

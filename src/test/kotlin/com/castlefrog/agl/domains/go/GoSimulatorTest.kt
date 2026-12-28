@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.random.Random
 
 class GoSimulatorTest {
 
@@ -343,6 +344,200 @@ class GoSimulatorTest {
             later = simulator.stateTransition(later, listOf(GoAction.place(0, 3), null))
             assertTrue("$rules", simulator.isLegalAction(later, 1, GoAction.place(1, 1)))
         }
+    }
+
+    @Test
+    fun capturesAGroupOfSeveralStones() {
+        for (rules in GoRules.entries) {
+            val simulator = GoSimulator(boardSize = 5, rules = rules)
+            val state = board(
+                ". . . . .",
+                ". X X X .",
+                "X O O O .",
+                ". X X X .",
+                ". . . . ."
+            )
+            val next = simulator.stateTransition(state, listOf(GoAction.place(4, 2), null))
+            assertEquals("$rules", 3, next.capturedByBlack)
+            for (x in 1..3) {
+                assertEquals("$rules", GoState.LOCATION_EMPTY, next.get(x, 2))
+            }
+            assertEquals("$rules", GoState.LOCATION_BLACK, next.get(4, 2))
+            assertMatchesTrialBoard(simulator, state, 4, 2, next)
+        }
+    }
+
+    @Test
+    fun capturesTwoGroupsAtOnceWhenTheyAreItsOnlyLiberties() {
+        for (rules in GoRules.entries) {
+            val simulator = GoSimulator(boardSize = 5, rules = rules)
+            // (2,2) is the last liberty of white (0,2)-(1,2) and of white (2,1)-(2,0). Its
+            // other neighbours are white stones with liberties, so it lives only by capturing.
+            val state = board(
+                ". . . . .",
+                "X X O . .",
+                "O O . O .",
+                "X X O X .",
+                ". X O X ."
+            )
+            assertTrue("$rules", simulator.isLegalAction(state, 0, GoAction.place(2, 2)))
+            val next = simulator.stateTransition(state, listOf(GoAction.place(2, 2), null))
+            assertEquals("$rules", 4, next.capturedByBlack)
+            for ((x, y) in listOf(0 to 2, 1 to 2, 2 to 1, 2 to 0)) {
+                assertEquals("$rules", GoState.LOCATION_EMPTY, next.get(x, y))
+            }
+            assertEquals("$rules", GoState.LOCATION_WHITE, next.get(2, 3))
+            assertEquals("$rules", GoState.LOCATION_WHITE, next.get(3, 2))
+            assertMatchesTrialBoard(simulator, state, 2, 2, next)
+        }
+    }
+
+    @Test
+    fun selfCaptureRemovesEveryGroupTheStoneJoins() {
+        // Black (2,2) joins black (1,2) and black (3,2), each with (2,2) as its last
+        // liberty, and captures nothing.
+        val state = board(
+            ". . . . .",
+            ". O O O .",
+            "O X . X O",
+            ". O O O .",
+            ". . . . ."
+        )
+        val chinese = GoSimulator(boardSize = 5, rules = GoRules.CHINESE)
+        assertFalse(chinese.isLegalAction(state, 0, GoAction.place(2, 2)))
+        assertFalse(chinese.calculateLegalActions(state)[0].contains(GoAction.place(2, 2)))
+
+        val trompTaylor = GoSimulator(boardSize = 5, rules = GoRules.TROMP_TAYLOR)
+        val next = trompTaylor.stateTransition(state, listOf(GoAction.place(2, 2), null))
+        for (x in 1..3) {
+            assertEquals(GoState.LOCATION_EMPTY, next.get(x, 2))
+        }
+        assertEquals(0, next.capturedByBlack)
+        assertEquals(0, next.capturedByWhite)
+        assertMatchesTrialBoard(trompTaylor, state, 2, 2, next)
+    }
+
+    @Test
+    fun aGroupWithNoLibertyIsClearedByTheNextPlacement() {
+        // Not reachable in play: white (0,0) has no liberty. Any placement clears it
+        // first, as a capture, so black (2,0) is legal even under Chinese rules.
+        val state = board(
+            ". . . . .",
+            ". . . . .",
+            "O O . . .",
+            "X X O . .",
+            "O X . O ."
+        )
+        for (rules in GoRules.entries) {
+            val simulator = GoSimulator(boardSize = 5, rules = rules)
+            val next = simulator.stateTransition(state, listOf(GoAction.place(2, 0), null))
+            assertEquals("$rules", GoState.LOCATION_EMPTY, next.get(0, 0))
+            assertMatchesTrialBoard(simulator, state, 2, 0, next)
+            val far = simulator.stateTransition(state, listOf(GoAction.place(4, 4), null))
+            assertEquals("$rules", GoState.LOCATION_EMPTY, far.get(0, 0))
+            assertEquals("$rules", 1, far.capturedByBlack)
+            assertMatchesTrialBoard(simulator, state, 4, 4, far)
+        }
+    }
+
+    @Test
+    fun aBoardNotYetInTheHistoryIsRecordedBeforeTheMove() {
+        val simulator = GoSimulator(boardSize = 4)
+        val state = koFixture()
+        assertTrue(state.positionHistory.isEmpty())
+        val next = simulator.stateTransition(state, listOf(GoAction.place(3, 3), null))
+        assertEquals(listOf(state.boardSnapshot(), next.boardSnapshot()), next.positionHistory)
+        val after = simulator.stateTransition(next, listOf(null, GoAction.place(0, 3)))
+        assertEquals(3, after.positionHistory.size)
+        assertEquals(next.positionHistory, after.positionHistory.subList(0, 2))
+    }
+
+    @Test
+    fun transitionsMatchTheTrialBoardRulesOverSeededGames() {
+        for (rules in GoRules.entries) {
+            for (size in listOf(3, 4, 5, 7)) {
+                for (seed in 1L..3L) {
+                    val simulator = GoSimulator(boardSize = size, rules = rules)
+                    val random = Random(seed)
+                    var state = simulator.initialState
+                    var plies = 0
+                    while (!simulator.isTerminalState(state) && plies < 3 * size * size) {
+                        val turn = state.agentTurn.toInt()
+                        val legal = simulator.calculateLegalActions(state)[turn]
+                        for (x in 0 until size) {
+                            for (y in 0 until size) {
+                                val expected = GoTrialBoardRules.isLegal(state, rules, x, y)
+                                assertEquals("$rules $x,$y\n$state", expected, GoAction.place(x, y) in legal)
+                                assertEquals(expected, simulator.isLegalAction(state, turn, GoAction.place(x, y)))
+                            }
+                        }
+                        val placements = legal.filter { !it.isPass }
+                        val action = if (placements.isEmpty() || random.nextInt(20) == 0) {
+                            GoAction.pass()
+                        } else {
+                            placements[random.nextInt(placements.size)]
+                        }
+                        val next = simulator.stateTransition(state, List(2) { if (it == turn) action else null })
+                        if (!action.isPass) assertMatchesTrialBoard(simulator, state, action.x, action.y, next)
+                        state = next
+                        plies += 1
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun isTerminalStateAgreesWithTheDefaultOverSeededGames() {
+        for (rules in GoRules.entries) {
+            val simulator = GoSimulator(boardSize = 5, rules = rules)
+            var terminals = 0
+            for (seed in 1L..30L) {
+                val random = Random(seed)
+                var state = simulator.initialState
+                var plies = 0
+                while (plies < 200) {
+                    val legal = simulator.calculateLegalActions(state)
+                    val byDefault = legal.all { it.isEmpty() }
+                    assertEquals("$rules seed $seed ply $plies", byDefault, simulator.isTerminalState(state))
+                    if (byDefault) {
+                        terminals += 1
+                        break
+                    }
+                    val turn = state.agentTurn.toInt()
+                    val moves = legal[turn].toList()
+                    val action = moves[random.nextInt(moves.size)]
+                    state = simulator.stateTransition(state, List(2) { if (it == turn) action else null })
+                    plies += 1
+                }
+            }
+            assertTrue("$rules: some games should end", terminals > 10)
+        }
+    }
+
+    /** Asserts [next], the simulator's result of the mover playing ([x], [y]) in [state], matches [GoTrialBoardRules]. */
+    private fun assertMatchesTrialBoard(simulator: GoSimulator, state: GoState, x: Int, y: Int, next: GoState) {
+        val (trial, captured) = checkNotNull(GoTrialBoardRules.play(state, simulator.rules, x, y))
+        assertEquals(trial.boardSnapshot(), next.boardSnapshot())
+        val gained = (next.capturedByBlack - state.capturedByBlack) + (next.capturedByWhite - state.capturedByWhite)
+        assertEquals(captured, gained)
+        assertEquals(next.boardSnapshot(), next.positionHistory.last())
+    }
+
+    /** A state from rows of `X`, `O` and `.`, top row first, black to play, with no history. */
+    private fun board(vararg rows: String): GoState {
+        val size = rows.size
+        val state = GoState(boardSize = size)
+        for ((row, line) in rows.withIndex()) {
+            val cells = line.split(' ')
+            for (x in 0 until size) {
+                when (cells[x]) {
+                    "X" -> state.set(x, size - 1 - row, GoState.LOCATION_BLACK)
+                    "O" -> state.set(x, size - 1 - row, GoState.LOCATION_WHITE)
+                }
+            }
+        }
+        return state
     }
 
     /**

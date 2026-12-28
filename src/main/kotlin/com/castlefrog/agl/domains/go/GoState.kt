@@ -16,8 +16,16 @@ class GoState(
     var consecutivePasses: Int = 0,
     var capturedByBlack: Int = 0,
     var capturedByWhite: Int = 0,
-    val positionHistory: MutableList<ByteArray> = ArrayList()
+    positionHistory: List<GoBoardSnapshot> = emptyList()
 ) : State<GoState> {
+
+    /**
+     * The colorings that have occurred, oldest first. The list and its snapshots are
+     * immutable, so [copy] shares them; a new coloring replaces the list with a longer one.
+     * The constructor copies the list it is given.
+     */
+    var positionHistory: List<GoBoardSnapshot> = GoHistory.of(positionHistory)
+        private set
 
     companion object {
         const val DEFAULT_BOARD_SIZE = 19
@@ -28,22 +36,16 @@ class GoState(
         const val TURN_WHITE: Byte = 1
     }
 
-    override fun copy(): GoState {
-        val copyBoard = Array(boardSize) { board[it].copyOf() }
-        val copyHistory = ArrayList<ByteArray>(positionHistory.size)
-        for (snapshot in positionHistory) {
-            copyHistory.add(snapshot.copyOf())
-        }
-        return GoState(
-            boardSize = boardSize,
-            board = copyBoard,
-            agentTurn = agentTurn,
-            consecutivePasses = consecutivePasses,
-            capturedByBlack = capturedByBlack,
-            capturedByWhite = capturedByWhite,
-            positionHistory = copyHistory
-        )
-    }
+    /** Copies the board; shares the immutable [positionHistory]. */
+    override fun copy(): GoState = GoState(
+        boardSize = boardSize,
+        board = Array(boardSize) { board[it].copyOf() },
+        agentTurn = agentTurn,
+        consecutivePasses = consecutivePasses,
+        capturedByBlack = capturedByBlack,
+        capturedByWhite = capturedByWhite,
+        positionHistory = positionHistory
+    )
 
     fun isOnBoard(x: Int, y: Int): Boolean = x in 0 until boardSize && y in 0 until boardSize
 
@@ -53,32 +55,28 @@ class GoState(
         board[x][y] = value
     }
 
-    /**
-     * Flattened row-major snapshot of the current board coloring.
-     */
-    fun boardSnapshot(): ByteArray {
-        val snap = ByteArray(boardSize * boardSize)
+    /** The current board coloring as an immutable snapshot. */
+    fun boardSnapshot(): GoBoardSnapshot = GoBoardSnapshot.wrap(boardCells(), boardSize)
+
+    /** A fresh flat copy of the board, indexed `x * boardSize + y`. */
+    internal fun boardCells(): ByteArray {
+        val cells = ByteArray(boardSize * boardSize)
         var i = 0
         for (x in 0 until boardSize) {
-            System.arraycopy(board[x], 0, snap, i, boardSize)
+            System.arraycopy(board[x], 0, cells, i, boardSize)
             i += boardSize
         }
-        return snap
+        return cells
     }
 
     /**
      * True if [snapshot] matches any coloring that has already occurred, including
      * the current board when it is not yet recorded in [positionHistory].
      */
-    fun coloringHasOccurred(snapshot: ByteArray): Boolean {
-        for (previous in positionHistory) {
-            if (previous.contentEquals(snapshot)) return true
-        }
-        return if (positionHistory.isEmpty() || !positionHistory.last().contentEquals(boardSnapshot())) {
-            boardSnapshot().contentEquals(snapshot)
-        } else {
-            false
-        }
+    fun coloringHasOccurred(snapshot: GoBoardSnapshot): Boolean {
+        if (positionHistory.contains(snapshot)) return true
+        val current = boardSnapshot()
+        return !isRecordedLast(current) && current == snapshot
     }
 
     /**
@@ -86,9 +84,17 @@ class GoState(
      */
     fun recordCurrentColoring() {
         val current = boardSnapshot()
-        if (positionHistory.isEmpty() || !positionHistory.last().contentEquals(current)) {
-            positionHistory.add(current)
+        if (!isRecordedLast(current)) {
+            appendColoring(current)
         }
+    }
+
+    /** Whether [current], the current board, is the last entry of [positionHistory]. */
+    private fun isRecordedLast(current: GoBoardSnapshot): Boolean =
+        positionHistory.isNotEmpty() && positionHistory.last() == current
+
+    internal fun appendColoring(snapshot: GoBoardSnapshot) {
+        positionHistory = (positionHistory as GoHistory) + snapshot
     }
 
     override fun equals(other: Any?): Boolean {
@@ -97,10 +103,7 @@ class GoState(
         if (boardSize != other.boardSize || agentTurn != other.agentTurn) return false
         if (consecutivePasses != other.consecutivePasses) return false
         if (capturedByBlack != other.capturedByBlack || capturedByWhite != other.capturedByWhite) return false
-        if (positionHistory.size != other.positionHistory.size) return false
-        for (i in positionHistory.indices) {
-            if (!positionHistory[i].contentEquals(other.positionHistory[i])) return false
-        }
+        if (positionHistory != other.positionHistory) return false
         for (i in 0 until boardSize) {
             if (!board[i].contentEquals(other.board[i])) return false
         }
@@ -113,9 +116,7 @@ class GoState(
         result = 31 * result + consecutivePasses
         result = 31 * result + capturedByBlack
         result = 31 * result + capturedByWhite
-        for (snapshot in positionHistory) {
-            result = 31 * result + snapshot.contentHashCode()
-        }
+        result = 31 * result + positionHistory.hashCode()
         for (i in 0 until boardSize) {
             result = 31 * result + board[i].contentHashCode()
         }

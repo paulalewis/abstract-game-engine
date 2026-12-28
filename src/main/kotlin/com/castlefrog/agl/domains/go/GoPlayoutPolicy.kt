@@ -44,7 +44,7 @@ class GoPlayoutPolicy(val preferTactics: Boolean = false) : PlayoutPolicy {
         if (state.consecutivePasses >= 2) {
             return null
         }
-        val board = GoBoard(state, simulator)
+        val board = GoBoard(state, simulator.rules)
         if (preferTactics) {
             board.tacticalMove(random)?.let { return it }
         }
